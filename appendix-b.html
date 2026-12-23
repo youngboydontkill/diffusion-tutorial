@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>附录B：倒向随机微分方程 (BSDE) 速成 · 扩散模型教程</title>
+  <meta name="description" content="扩散模型从理论到实践完整中文教程，整理自 zsc.github.io/diffusion_tutorial，支持数学公式渲染、代码高亮、目录检索与深浅色阅读。">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('dt-theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', saved || (prefersDark ? 'dark' : 'light'));
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark-dimmed.min.css" crossorigin="anonymous" id="hljsTheme">
+</head>
+<body>
+  <div class="progress-bar" id="progressBar"></div>
+  <div class="backdrop" id="backdrop"></div>
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar" aria-label="课程目录">
+  <div class="sidebar-inner">
+    <a href="index.html" class="brand">
+      <span class="brand-badge">D</span>
+      <span class="brand-title">
+        <strong>扩散模型教程</strong>
+        <small>Diffusion Models</small>
+      </span>
+    </a>
+    <div class="sidebar-search">
+      <button type="button" class="search-trigger" id="searchTrigger" aria-label="搜索课程">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>搜索章节与概念...</span>
+        <kbd>⌘K</kbd>
+      </button>
+    </div>
+    <nav class="sidebar-nav">
+      <ul class="nav-list">
+        <li><a href="index.html" class="nav-link"><span class="nav-num">⌂</span><span class="nav-text">课程总览</span></a></li>
+      </ul>
+      <div class="nav-group-title">核心课程 · 14 章</div>
+      <ul class="nav-list"><li><a href="chapter1.html" class="nav-link"><span class="nav-num">01</span><span class="nav-text">扩散模型导论</span></a></li><li><a href="chapter2.html" class="nav-link"><span class="nav-num">02</span><span class="nav-text">神经网络架构：U-Net与ViT</span></a></li><li><a href="chapter3.html" class="nav-link"><span class="nav-num">03</span><span class="nav-text">去噪扩散概率模型 (DDPM)</span></a></li><li><a href="chapter4.html" class="nav-link"><span class="nav-num">04</span><span class="nav-text">基于分数的生成模型</span></a></li><li><a href="chapter5.html" class="nav-link"><span class="nav-num">05</span><span class="nav-text">连续时间扩散模型 (PDE/SDE)</span></a></li><li><a href="chapter6.html" class="nav-link"><span class="nav-num">06</span><span class="nav-text">流匹配 (Flow Matching)</span></a></li><li><a href="chapter7.html" class="nav-link"><span class="nav-num">07</span><span class="nav-text">扩散Transformer (DiT)</span></a></li><li><a href="chapter8.html" class="nav-link"><span class="nav-num">08</span><span class="nav-text">采样算法与加速技术</span></a></li><li><a href="chapter9.html" class="nav-link"><span class="nav-num">09</span><span class="nav-text">条件生成与引导技术</span></a></li><li><a href="chapter10.html" class="nav-link"><span class="nav-num">10</span><span class="nav-text">潜在扩散模型 (LDM)</span></a></li><li><a href="chapter11.html" class="nav-link"><span class="nav-num">11</span><span class="nav-text">视频扩散模型</span></a></li><li><a href="chapter12.html" class="nav-link"><span class="nav-num">12</span><span class="nav-text">文本扩散模型</span></a></li><li><a href="chapter13.html" class="nav-link"><span class="nav-num">13</span><span class="nav-text">扩散模型的应用</span></a></li><li><a href="chapter14.html" class="nav-link"><span class="nav-num">14</span><span class="nav-text">前沿研究与未来方向</span></a></li></ul>
+      <div class="nav-group-title">数学附录 · 3 篇</div>
+      <ul class="nav-list"><li><a href="appendix-a.html" class="nav-link"><span class="nav-num">A</span><span class="nav-text">测度论与随机过程速成</span></a></li><li><a href="appendix-b.html" class="nav-link active"><span class="nav-num">B</span><span class="nav-text">倒向随机微分方程 (BSDE)</span></a></li><li><a href="appendix-c.html" class="nav-link"><span class="nav-num">C</span><span class="nav-text">信息几何与分数函数的力学解释</span></a></li></ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="https://zsc.github.io/diffusion_tutorial/" target="_blank" rel="noopener">原始站点 ↗</a>
+      <a href="https://github.com/zsc/diffusion_tutorial" target="_blank" rel="noopener">GitHub 源码 ↗</a>
+    </div>
+  </div>
+</aside>
+    <div class="main-wrap">
+      <header class="topbar">
+  <div class="topbar-left">
+    <button type="button" class="icon-btn menu-btn" id="menuBtn" aria-label="打开目录">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="breadcrumb"><a href="index.html">扩散模型教程</a> <span class="sep">/</span> <span>B · 倒向随机微分方程 (BSDE)</span></div>
+  </div>
+  <div class="topbar-right">
+    <button type="button" class="icon-btn text-btn" id="toggleAllDetails" title="展开或折叠全部习题答案">
+        <span>展开习题</span>
+      </button>
+    <button type="button" class="icon-btn mobile-search-btn" id="mobileSearchBtn" aria-label="搜索">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    </button>
+    <button type="button" class="icon-btn" id="themeToggle" aria-label="切换深浅色主题" title="切换深浅色主题">
+      <svg class="sun-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="moon-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </div>
+</header>
+      <div class="page-shell">
+        <main class="content">
+          <article class="prose">
+          <div class="article-meta">
+          <span class="meta-pill">数学附录 · B</span>
+          <span>约 6 分钟阅读</span>
+          <span>约 2,880 字</span>
+          <a href="https://zsc.github.io/diffusion_tutorial/appendix-b.html" target="_blank" rel="noopener">查看原文 ↗</a>
+        </div>
+          <p><a href="appendix-a.html">← 附录A</a> | 附录B | <a href="appendix-c.html">附录C →</a></p>
+<h1>附录B：倒向随机微分方程 (BSDE) 速成</h1>
+<p>倒向随机微分方程（Backward Stochastic Differential Equations, BSDE）是理解扩散模型反向过程，特别是其与最优控制和经济学联系的重要数学工具。本附录将快速介绍BSDE的核心概念，旨在为读者提供一个更深刻的理论视角。</p>
+<h2 id="b-1-从前向到倒向-问题的提出">B.1 从前向到倒向：问题的提出</h2>
+<p>标准的前向SDE（FSDE）从一个已知的初始状态 <code>X_0</code> 出发，描述系统如何演化到未来。然而，在许多问题中，我们关心的是一个“目标导向”的问题：给定一个在未来时刻 <code>T</code> 的目标（或成本）<code>ξ</code>，我们想知道在当前时刻 <code>t</code> 的“价值”<code>Y_t</code> 以及为了达到该目标需要采取的“策略”<code>Z_t</code>。</p>
+<blockquote>
+<p><strong>定义 B.1 (一般BSDE)</strong>
+一个BSDE的解是一对随机过程 <code>(Y_t, Z_t)</code>，满足：
+</p>
+</blockquote>
+<div class="math-display" data-tex="-dY_t = f(t, Y_t, Z_t)dt - Z_t dW_t">$$-dY_t = f(t, Y_t, Z_t)dt - Z_t dW_t$$</div>
+<blockquote>
+<p>并满足一个<strong>终端条件</strong> <code>Y_T = ξ</code>。</p>
+</blockquote>
+<p><strong>与FSDE的核心区别</strong>：
+- <strong>信息流向</strong>：FSDE由初始条件决定，向未来求解。BSDE由终端条件决定，向过去求解。
+- <strong>解的构成</strong>：FSDE的解是一个过程 <code>X_t</code>。BSDE的解是一对过程 <code>(Y_t, Z_t)</code>。</p>
+<p><strong>直观理解 <code>Y_t</code> 和 <code>Z_t</code></strong>：
+- <strong><code>Y_t</code> (价值过程)</strong>: 代表在时刻 <code>t</code>，为了满足终端条件 <code>ξ</code> 所需的“价值”或“成本”。
+- <strong><code>Z_t</code> (策略/对冲过程)</strong>: 代表在时刻 <code>t</code>，为了应对随机性 <code>dW_t</code> 而需要采取的“策略”或“控制”。在金融中，这对应于对冲组合；在扩散模型中，它与分数函数 <code>∇log p_t</code> 密切相关。</p>
+<h2 id="b-2-核心理论">B.2 核心理论</h2>
+<h3 id="b-2-1-存在唯一性">B.2.1 存在唯一性</h3>
+<p>BSDE理论的基石是由Pardoux和彭实戈在1990年证明的存在唯一性定理。</p>
+<blockquote>
+<p><strong>定理 B.2 (Pardoux-Peng, 1990)</strong>
+如果终端条件 <code>ξ</code> 是平方可积的，且驱动函数 <code>f(t, y, z)</code> 关于 <code>y</code> 和 <code>z</code> 满足Lipschitz连续性，那么BSDE存在唯一的平方可积解 <code>(Y, Z)</code>。</p>
+</blockquote>
+<p>这个定理保证了我们讨论的问题是良定义的。后续的研究将条件放宽到了二次增长的驱动函数，这对于连接BSDE和某些物理或金融模型至关重要。</p>
+<h3 id="b-2-2-比较定理">B.2.2 比较定理</h3>
+<p>BSDE的一个强大性质是比较定理，它允许我们比较不同BSDE的解。
+<strong>简而言之</strong>：如果一个BSDE的终端条件和驱动函数都“更大”，那么它的解 <code>Y_t</code> 在任何时刻 <code>t</code> 也都“更大”。这在风险度量和最优控制中非常有用。</p>
+<h3 id="b-2-3-bsde与pde的联系-非线性feynman-kac公式">B.2.3 BSDE与PDE的联系：非线性Feynman-Kac公式</h3>
+<p>BSDE与偏微分方程（PDE）之间存在深刻的对偶关系，这通过非线性Feynman-Kac公式建立。</p>
+<p>🌟 <strong>理论核心</strong>：一个（半）线性抛物型PDE的解，可以表示为一个BSDE的解的期望。反之，一个BSDE的解 <code>Y_t</code> 也可以看作是某个PDE <code>u(t, X_t)</code> 沿着随机路径 <code>X_t</code> 的演化。具体来说，<code>Y_t = u(t, X_t)</code>，而 <code>Z_t</code> 与 <code>u</code> 的空间梯度 <code>∇u</code> 相关：<code>Z_t = σ^T * ∇u</code>。</p>
+<p>这个联系是双向的：
+- 我们可以用概率方法（模拟BSDE）来求解高维PDE。
+- 我们可以用PDE的理论来分析BSDE的性质。</p>
+<h2 id="b-3-bsde在扩散模型中的应用">B.3 BSDE在扩散模型中的应用</h2>
+<p>BSDE为连续时间扩散模型提供了严格的数学描述。</p>
+<ol>
+<li>
+<p><strong>反向过程的刻画</strong>：扩散模型的反向过程，即从噪声 <code>x_T</code> 生成数据 <code>x_0</code> 的过程，本质上是一个终端值问题，可以用BSDE来精确描述。</p>
+</li>
+<li>
+<p><strong>分数函数的演化</strong>：定义 <code>Y_t = log p_t(X_t)</code>，即沿着随机路径 <code>X_t</code> 的对数概率密度。可以证明，<code>Y_t</code> 满足一个驱动函数 <code>f</code> 具有二次增长的非线性BSDE。在这个BSDE中，<code>Z_t</code> 过程与分数函数 <code>∇log p_t(X_t)</code> 直接相关。</p>
+<p>💡 <strong>关键洞察</strong>：这意味着，学习分数函数的过程，可以被看作是求解一个非线性BSDE的过程。这为设计新的损失函数和训练算法提供了理论依据。例如，我们可以通过最小化BSDE的残差来学习分数模型。</p>
+</li>
+<li>
+<p><strong>与最优传输的联系</strong>：连接两个分布 <code>p_0</code> 和 <code>p_T</code> 的Schrödinger桥问题，可以被转化为求解一个耦合的前向-倒向SDE（FBSDE）系统。这个系统的解给出了在两个分布之间转换的最优随机路径，为扩散模型提供了最优传输的视角。</p>
+</li>
+</ol>
+<h2 id="b-4-数值方法简介">B.4 数值方法简介</h2>
+<p>由于大多数BSDE没有解析解，数值方法至关重要。</p>
+<ul>
+<li>
+<p><strong>时间离散化</strong>：最常见的是向后欧拉格式。从 <code>Y_T = ξ</code> 开始，反向迭代求解 <code>(Y_{t_i}, Z_{t_i})</code>。每一步都需要计算一个条件期望，这是数值求解的难点。</p>
+</li>
+<li>
+<p><strong>深度学习方法 (Deep BSDE)</strong>：现代方法使用神经网络来参数化未知的 <code>Z_t</code> 过程。其核心思想是：</p>
+<ol>
+<li>用一个神经网络 <code>Z_θ(t, x)</code> 来近似 <code>Z_t</code>。</li>
+<li>从 <code>t=0</code> 开始，使用 <code>Z_θ</code> 和一个猜测的初始值 <code>Y_0</code>，通过离散化格式前向模拟出 <code>Y_T</code>。</li>
+<li>最小化模拟得到的 <code>Y_T</code> 和真实的终端条件 <code>ξ</code> 之间的误差 <code>||Y_T - ξ||^2</code>。</li>
+<li>通过反向传播训练网络参数 <code>θ</code> 和初始值 <code>Y_0</code>。</li>
+</ol>
+</li>
+</ul>
+<p>⚡ <strong>实现挑战</strong>：Deep BSDE方法将一个复杂的随机控制问题转化为了一个深度学习的优化问题，但在高维情况下，仍然面临“维度灾难”的挑战。</p>
+<details class="study-details"><summary><strong>练习 B.1：线性BSDE的显式解</strong></summary><div class="details-body"><p>考虑线性BSDE：<code>-dY_t = (aY_t + f_t)dt - Z_t dW_t</code>，终端条件为 <code>Y_T = ξ</code>，其中 <code>a</code> 是常数，<code>f_t</code> 是确定性函数。
+1.  <strong>求解</strong>：使用积分因子 <code>e^{at}</code>，求解 <code>Y_t</code> 的表达式。
+2.  <strong>分析</strong>：解释解的表达式的金融学含义（将 <code>a</code> 视为贴现率）。
+3.  <strong>开放探索</strong>：如果 <code>a</code> 也是一个随机过程 <code>a_t</code>，解会是什么形式？这在随机利率模型中很常见。</p>
+<p><strong>解答思路</strong>：
+1.  对 <code>tilde(Y)_t = e^{at}Y_t</code> 应用伊藤公式，可以消去 <code>Y_t</code> 的漂移项，得到一个只包含 <code>dt</code> 和 <code>dW_t</code> 的SDE。对其积分再整理，最终得到 <code>Y_t = E[e^{-a(T-t)}ξ + ∫_t^T e^{-a(s-t)}f_s ds | F_t]</code>。
+2.  这个解表示，时刻 <code>t</code> 的价值等于未来所有现金流 <code>f_s</code> 和终端价值 <code>ξ</code> 在考虑了贴现因子 <code>e^{-a(s-t)}</code> 后的条件期望。</p></div></details>
+<details class="study-details"><summary><strong>练习 B.2：BSDE与热方程</strong></summary><div class="details-body"><p>证明热方程 <code>∂u/∂t + 1/2 * Δu = 0</code>，<code>u(T,x) = g(x)</code> 的解可以用一个BSDE表示。
+1.  <strong>构造过程</strong>：定义一个前向过程 <code>X_t^x = x + W_t</code> 和一个新过程 <code>Y_t = u(t, X_t^x)</code>。
+2.  <strong>应用伊藤公式</strong>：对 <code>Y_t</code> 应用伊藤公式。
+3.  <strong>建立联系</strong>：利用 <code>u</code> 是热方程的解这一事实，证明 <code>Y_t</code> 满足一个驱动函数 <code>f=0</code> 的BSDE。</p>
+<p><strong>研究思路</strong>：这个练习展示了Feynman-Kac公式最简单的情形。思考一下，如果PDE中有一个非线性的项，例如 <code>∂u/∂t + 1/2 * Δu + (∇u)^2 = 0</code>（Hamilton-Jacobi-Bellman方程），那么对应的BSDE的驱动函数 <code>f</code> 会是什么样的？</p></div></details>
+<h2 id="本章小结">本章小结</h2>
+<ul>
+<li><strong>核心定义</strong>：BSDE是从一个未来的终端条件出发，向后求解的随机微分方程，其解为一对 <code>(Y_t, Z_t)</code> 过程。</li>
+<li><strong>理论基石</strong>：存在唯一性定理和比较定理保证了BSDE的良好性质。非线性Feynman-Kac公式建立了BSDE与PDE的深刻联系。</li>
+<li><strong>扩散模型应用</strong>：BSDE为描述扩散模型的反向过程和分数函数的演化提供了严格的数学框架，并将其与最优控制和最优传输理论联系起来。</li>
+</ul>
+<p>虽然BSDE理论较为抽象，但它为我们理解“目标导向”的随机过程提供了统一而强大的语言，是连接概率论、PDE和机器学习的重要桥梁。</p>
+          <nav class="prev-next" aria-label="章节导航">
+            <a class="pn-card pn-prev" href="appendix-a.html">
+              <span class="pn-label">← 上一篇</span>
+              <span class="pn-title">A · 测度论与随机过程速成</span>
+            </a>
+            <a class="pn-card pn-next" href="appendix-c.html">
+              <span class="pn-label">下一篇 →</span>
+              <span class="pn-title">C · 信息几何与分数函数的力学解释</span>
+            </a>
+          </nav>
+        </article>
+          <footer class="site-footer">
+            <p>内容整理自 <a href="https://zsc.github.io/diffusion_tutorial/" target="_blank" rel="noopener">zsc.github.io/diffusion_tutorial</a>（<a href="https://github.com/zsc/diffusion_tutorial" target="_blank" rel="noopener">GitHub 源仓库</a>），重新排版并加入 KaTeX 公式渲染、代码高亮与检索功能。</p>
+          </footer>
+        </main>
+        <aside class="toc" aria-label="本页目录">
+      <div class="toc-inner">
+        <div class="toc-title">本页目录</div>
+        <ul class="toc-list"><li class="toc-l2"><a href="#b-1-从前向到倒向-问题的提出">B.1 从前向到倒向：问题的提出</a></li><li class="toc-l2"><a href="#b-2-核心理论">B.2 核心理论</a></li><li class="toc-l3"><a href="#b-2-1-存在唯一性">B.2.1 存在唯一性</a></li><li class="toc-l3"><a href="#b-2-2-比较定理">B.2.2 比较定理</a></li><li class="toc-l3"><a href="#b-2-3-bsde与pde的联系-非线性feynman-kac公式">B.2.3 BSDE与PDE的联系：非线性Feynman-Kac公式</a></li><li class="toc-l2"><a href="#b-3-bsde在扩散模型中的应用">B.3 BSDE在扩散模型中的应用</a></li><li class="toc-l2"><a href="#b-4-数值方法简介">B.4 数值方法简介</a></li><li class="toc-l2"><a href="#本章小结">本章小结</a></li></ul>
+      </div>
+    </aside>
+      </div>
+    </div>
+  </div>
+
+  <div class="search-modal" id="searchModal" role="dialog" aria-modal="true" aria-label="站内搜索" hidden>
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" id="searchInput" placeholder="搜索章节、小节标题或关键词..." autocomplete="off">
+        <button type="button" class="search-close" id="searchClose">ESC</button>
+      </div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+  </div>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js" crossorigin="anonymous"></script>
+  <script defer src="assets/search-index.js"></script>
+  <script defer src="assets/app.js"></script>
+</body>
+</html>

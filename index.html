@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>课程总览 · 扩散模型教程</title>
+  <meta name="description" content="扩散模型从理论到实践完整中文教程，整理自 zsc.github.io/diffusion_tutorial，支持数学公式渲染、代码高亮、目录检索与深浅色阅读。">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('dt-theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', saved || (prefersDark ? 'dark' : 'light'));
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark-dimmed.min.css" crossorigin="anonymous" id="hljsTheme">
+</head>
+<body>
+  <div class="progress-bar" id="progressBar"></div>
+  <div class="backdrop" id="backdrop"></div>
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar" aria-label="课程目录">
+  <div class="sidebar-inner">
+    <a href="index.html" class="brand">
+      <span class="brand-badge">D</span>
+      <span class="brand-title">
+        <strong>扩散模型教程</strong>
+        <small>Diffusion Models</small>
+      </span>
+    </a>
+    <div class="sidebar-search">
+      <button type="button" class="search-trigger" id="searchTrigger" aria-label="搜索课程">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>搜索章节与概念...</span>
+        <kbd>⌘K</kbd>
+      </button>
+    </div>
+    <nav class="sidebar-nav">
+      <ul class="nav-list">
+        <li><a href="index.html" class="nav-link active"><span class="nav-num">⌂</span><span class="nav-text">课程总览</span></a></li>
+      </ul>
+      <div class="nav-group-title">核心课程 · 14 章</div>
+      <ul class="nav-list"><li><a href="chapter1.html" class="nav-link"><span class="nav-num">01</span><span class="nav-text">扩散模型导论</span></a></li><li><a href="chapter2.html" class="nav-link"><span class="nav-num">02</span><span class="nav-text">神经网络架构：U-Net与ViT</span></a></li><li><a href="chapter3.html" class="nav-link"><span class="nav-num">03</span><span class="nav-text">去噪扩散概率模型 (DDPM)</span></a></li><li><a href="chapter4.html" class="nav-link"><span class="nav-num">04</span><span class="nav-text">基于分数的生成模型</span></a></li><li><a href="chapter5.html" class="nav-link"><span class="nav-num">05</span><span class="nav-text">连续时间扩散模型 (PDE/SDE)</span></a></li><li><a href="chapter6.html" class="nav-link"><span class="nav-num">06</span><span class="nav-text">流匹配 (Flow Matching)</span></a></li><li><a href="chapter7.html" class="nav-link"><span class="nav-num">07</span><span class="nav-text">扩散Transformer (DiT)</span></a></li><li><a href="chapter8.html" class="nav-link"><span class="nav-num">08</span><span class="nav-text">采样算法与加速技术</span></a></li><li><a href="chapter9.html" class="nav-link"><span class="nav-num">09</span><span class="nav-text">条件生成与引导技术</span></a></li><li><a href="chapter10.html" class="nav-link"><span class="nav-num">10</span><span class="nav-text">潜在扩散模型 (LDM)</span></a></li><li><a href="chapter11.html" class="nav-link"><span class="nav-num">11</span><span class="nav-text">视频扩散模型</span></a></li><li><a href="chapter12.html" class="nav-link"><span class="nav-num">12</span><span class="nav-text">文本扩散模型</span></a></li><li><a href="chapter13.html" class="nav-link"><span class="nav-num">13</span><span class="nav-text">扩散模型的应用</span></a></li><li><a href="chapter14.html" class="nav-link"><span class="nav-num">14</span><span class="nav-text">前沿研究与未来方向</span></a></li></ul>
+      <div class="nav-group-title">数学附录 · 3 篇</div>
+      <ul class="nav-list"><li><a href="appendix-a.html" class="nav-link"><span class="nav-num">A</span><span class="nav-text">测度论与随机过程速成</span></a></li><li><a href="appendix-b.html" class="nav-link"><span class="nav-num">B</span><span class="nav-text">倒向随机微分方程 (BSDE)</span></a></li><li><a href="appendix-c.html" class="nav-link"><span class="nav-num">C</span><span class="nav-text">信息几何与分数函数的力学解释</span></a></li></ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="https://zsc.github.io/diffusion_tutorial/" target="_blank" rel="noopener">原始站点 ↗</a>
+      <a href="https://github.com/zsc/diffusion_tutorial" target="_blank" rel="noopener">GitHub 源码 ↗</a>
+    </div>
+  </div>
+</aside>
+    <div class="main-wrap">
+      <header class="topbar">
+  <div class="topbar-left">
+    <button type="button" class="icon-btn menu-btn" id="menuBtn" aria-label="打开目录">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="breadcrumb"><span>课程总览</span></div>
+  </div>
+  <div class="topbar-right">
+    
+    <button type="button" class="icon-btn mobile-search-btn" id="mobileSearchBtn" aria-label="搜索">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    </button>
+    <button type="button" class="icon-btn" id="themeToggle" aria-label="切换深浅色主题" title="切换深浅色主题">
+      <svg class="sun-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="moon-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </div>
+</header>
+      <div class="page-shell home-shell">
+        <main class="content">
+          <section class="hero">
+      <div class="hero-copy">
+        <span class="hero-kicker">Diffusion Models: From Theory to Practice</span>
+        <h1>扩散模型教程</h1>
+        <p class="hero-lead">从直觉理解与数学推导出发，系统掌握 DDPM、分数模型、SDE/ODE、流匹配、DiT、潜在扩散、视频与文本扩散模型等核心技术与前沿进展。</p>
+        <div class="hero-actions">
+          <a href="chapter1.html" class="btn btn-primary">从第 1 章开始 →</a>
+          <a href="appendix-a.html" class="btn btn-secondary">先看数学附录</a>
+        </div>
+        <div class="hero-stats">
+          <div><strong>14 章</strong><span>核心课程</span></div>
+          <div><strong>3 篇</strong><span>数学附录</span></div>
+          <div><strong>约 25.1 万字</strong><span>完整内容</span></div>
+        </div>
+      </div>
+      <div class="hero-media"><img src="assets/cover.jpg" alt="扩散模型教程封面" loading="eager"></div>
+    </section>
+
+    <section class="home-section">
+      <div class="section-head">
+        <h2>前置知识要求</h2>
+        <p>若部分高阶数学概念不熟悉，可先阅读文末三篇数学附录速成指南。</p>
+      </div>
+      <div class="prereq-grid">
+        <div class="prereq-item"><strong>概率论与统计</strong><span>随机变量、概率分布、期望、方差、贝叶斯定理</span></div>
+        <div class="prereq-item"><strong>线性代数</strong><span>矩阵运算、特征值分解、向量空间</span></div>
+        <div class="prereq-item"><strong>微积分</strong><span>多元微积分、偏导数、链式法则、泰勒展开</span></div>
+        <div class="prereq-item"><strong>深度学习与 PyTorch</strong><span>神经网络、反向传播、CNN、Transformer、张量与自动微分</span></div>
+      </div>
+    </section>
+
+    <section class="home-section" id="chapters">
+      <div class="section-head">
+        <h2>核心课程</h2>
+        <p>共 14 章，涵盖理论基础、架构演进、快速采样、可控生成与多模态应用。</p>
+      </div>
+      <div class="card-grid"><a href="chapter1.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">01</span>
+            <span class="card-time">31 分钟</span>
+          </div>
+          <h3>扩散模型导论</h3>
+          <p>扩散模型的基本概念、历史发展、与其他生成模型的比较，以及前向扩散过程的数学基础。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a><a href="chapter2.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">02</span>
+            <span class="card-time">30 分钟</span>
+          </div>
+          <h3>神经网络架构：U-Net与ViT</h3>
+          <p>去噪网络的历史发展、U-Net架构演进与Vision Transformer的崛起。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a><a href="chapter3.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">03</span>
+            <span class="card-time">33 分钟</span>
+          </div>
+          <h3>去噪扩散概率模型 (DDPM)</h3>
+          <p>DDPM核心原理，包括前向过程、反向过程、变分下界推导、训练算法和实现。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a><a href="chapter4.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">04</span>
+            <span class="card-time">29 分钟</span>
+          </div>
+          <h3>基于分数的生成模型</h3>
+          <p>Score matching与Langevin dynamics，理解扩散模型与分数函数的深层联系。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a><a href="chapter5.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">05</span>
+            <span class="card-time">40 分钟</span>
+          </div>
+          <h3>连续时间扩散模型 (PDE/SDE)</h3>
+          <p>从SDE和PDE角度理解扩散模型，包括概率流ODE、Fokker-Planck方程等。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a><a href="chapter6.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">06</span>
+            <span class="card-time">38 分钟</span>
+          </div>
+          <h3>流匹配 (Flow Matching)</h3>
+          <p>连续正则化流、最优传输视角以及与扩散模型的联系。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a><a href="chapter7.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">07</span>
+            <span class="card-time">33 分钟</span>
+          </div>
+          <h3>扩散Transformer (DiT)</h3>
+          <p>Diffusion Transformer架构、与U-Net的对比及可扩展性分析。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a><a href="chapter8.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">08</span>
+            <span class="card-time">36 分钟</span>
+          </div>
+          <h3>采样算法与加速技术</h3>
+          <p>DDIM、DPM-Solver等快速采样方法，以及生成质量与速度的平衡。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a><a href="chapter9.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">09</span>
+            <span class="card-time">44 分钟</span>
+          </div>
+          <h3>条件生成与引导技术</h3>
+          <p>Classifier guidance、classifier-free guidance等可控生成技术。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a><a href="chapter10.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">10</span>
+            <span class="card-time">62 分钟</span>
+          </div>
+          <h3>潜在扩散模型 (LDM)</h3>
+          <p>Stable Diffusion架构及如何在潜在空间中进行高效的扩散建模。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a><a href="chapter11.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">11</span>
+            <span class="card-time">62 分钟</span>
+          </div>
+          <h3>视频扩散模型</h3>
+          <p>时序建模、3D U-Net以及视频生成的挑战与方法。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a><a href="chapter12.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">12</span>
+            <span class="card-time">30 分钟</span>
+          </div>
+          <h3>文本扩散模型</h3>
+          <p>离散域上的扩散模型，包括D3PM、Diffusion-LM及embedding空间扩散技术。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a><a href="chapter13.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">13</span>
+            <span class="card-time">31 分钟</span>
+          </div>
+          <h3>扩散模型的应用</h3>
+          <p>图像生成、图像编辑、超分辨率、3D生成等实际应用场景。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a><a href="chapter14.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">14</span>
+            <span class="card-time">35 分钟</span>
+          </div>
+          <h3>前沿研究与未来方向</h3>
+          <p>一致性模型及扩散模型的最新研究进展与未来趋势。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a></div>
+    </section>
+
+    <section class="home-section" id="appendix">
+      <div class="section-head">
+        <h2>数学附录</h2>
+        <p>为第 5 章 PDE/SDE 及后续理论章节提供的速成数学参考。</p>
+      </div>
+      <div class="card-grid app-grid"><a href="appendix-a.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">A</span>
+            <span class="card-time">9 分钟</span>
+          </div>
+          <h3>测度论与随机过程速成</h3>
+          <p>σ-代数、测度、布朗运动与伊藤公式等核心数学基础。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a><a href="appendix-b.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">B</span>
+            <span class="card-time">6 分钟</span>
+          </div>
+          <h3>倒向随机微分方程 (BSDE)</h3>
+          <p>BSDE基本理论与Feynman-Kac公式等反向过程数学工具。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a><a href="appendix-c.html" class="chapter-card">
+          <div class="card-top">
+            <span class="card-num">C</span>
+            <span class="card-time">8 分钟</span>
+          </div>
+          <h3>信息几何与分数函数的力学解释</h3>
+          <p>从信息几何角度揭示分数函数作为“力”的物理意义。</p>
+          <span class="card-cta">开始阅读 →</span>
+        </a></div>
+    </section>
+          <footer class="site-footer">
+            <p>内容整理自 <a href="https://zsc.github.io/diffusion_tutorial/" target="_blank" rel="noopener">zsc.github.io/diffusion_tutorial</a>（<a href="https://github.com/zsc/diffusion_tutorial" target="_blank" rel="noopener">GitHub 源仓库</a>），重新排版并加入 KaTeX 公式渲染、代码高亮与检索功能。</p>
+          </footer>
+        </main>
+        
+      </div>
+    </div>
+  </div>
+
+  <div class="search-modal" id="searchModal" role="dialog" aria-modal="true" aria-label="站内搜索" hidden>
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" id="searchInput" placeholder="搜索章节、小节标题或关键词..." autocomplete="off">
+        <button type="button" class="search-close" id="searchClose">ESC</button>
+      </div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+  </div>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js" crossorigin="anonymous"></script>
+  <script defer src="assets/search-index.js"></script>
+  <script defer src="assets/app.js"></script>
+</body>
+</html>
