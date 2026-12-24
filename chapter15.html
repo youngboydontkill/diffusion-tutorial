@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第15章：具身智能与人形机器人运动控制中的扩散与流匹配 · 扩散模型教程</title>
+  <meta name="description" content="扩散模型从理论到实践完整中文教程，整理自 zsc.github.io/diffusion_tutorial，支持数学公式渲染、代码高亮、目录检索与深浅色阅读。">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('dt-theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', saved || (prefersDark ? 'dark' : 'light'));
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark-dimmed.min.css" crossorigin="anonymous" id="hljsTheme">
+</head>
+<body>
+  <div class="progress-bar" id="progressBar"></div>
+  <div class="backdrop" id="backdrop"></div>
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar" aria-label="课程目录">
+  <div class="sidebar-inner">
+    <a href="index.html" class="brand">
+      <span class="brand-badge">D</span>
+      <span class="brand-title">
+        <strong>扩散模型教程</strong>
+        <small>Diffusion Models</small>
+      </span>
+    </a>
+    <div class="sidebar-search">
+      <button type="button" class="search-trigger" id="searchTrigger" aria-label="搜索课程">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>搜索章节与概念...</span>
+        <kbd>⌘K</kbd>
+      </button>
+    </div>
+    <nav class="sidebar-nav">
+      <ul class="nav-list">
+        <li><a href="index.html" class="nav-link"><span class="nav-num">⌂</span><span class="nav-text">课程总览</span></a></li>
+      </ul>
+      <div class="nav-group-title">核心课程 · 15 章</div>
+      <ul class="nav-list"><li><a href="chapter1.html" class="nav-link"><span class="nav-num">01</span><span class="nav-text">扩散模型导论</span></a></li><li><a href="chapter2.html" class="nav-link"><span class="nav-num">02</span><span class="nav-text">神经网络架构：U-Net与ViT</span></a></li><li><a href="chapter3.html" class="nav-link"><span class="nav-num">03</span><span class="nav-text">去噪扩散概率模型 (DDPM)</span></a></li><li><a href="chapter4.html" class="nav-link"><span class="nav-num">04</span><span class="nav-text">基于分数的生成模型</span></a></li><li><a href="chapter5.html" class="nav-link"><span class="nav-num">05</span><span class="nav-text">连续时间扩散模型 (PDE/SDE)</span></a></li><li><a href="chapter6.html" class="nav-link"><span class="nav-num">06</span><span class="nav-text">流匹配 (Flow Matching)</span></a></li><li><a href="chapter7.html" class="nav-link"><span class="nav-num">07</span><span class="nav-text">扩散Transformer (DiT)</span></a></li><li><a href="chapter8.html" class="nav-link"><span class="nav-num">08</span><span class="nav-text">采样算法与加速技术</span></a></li><li><a href="chapter9.html" class="nav-link"><span class="nav-num">09</span><span class="nav-text">条件生成与引导技术</span></a></li><li><a href="chapter10.html" class="nav-link"><span class="nav-num">10</span><span class="nav-text">潜在扩散模型 (LDM)</span></a></li><li><a href="chapter11.html" class="nav-link"><span class="nav-num">11</span><span class="nav-text">视频扩散模型</span></a></li><li><a href="chapter12.html" class="nav-link"><span class="nav-num">12</span><span class="nav-text">文本扩散模型</span></a></li><li><a href="chapter13.html" class="nav-link"><span class="nav-num">13</span><span class="nav-text">扩散模型的应用</span></a></li><li><a href="chapter14.html" class="nav-link"><span class="nav-num">14</span><span class="nav-text">前沿研究与未来方向</span></a></li><li><a href="chapter15.html" class="nav-link active"><span class="nav-num">15</span><span class="nav-text">具身智能与人形运动控制</span></a></li></ul>
+      <div class="nav-group-title">数学附录 · 3 篇</div>
+      <ul class="nav-list"><li><a href="appendix-a.html" class="nav-link"><span class="nav-num">A</span><span class="nav-text">测度论与随机过程速成</span></a></li><li><a href="appendix-b.html" class="nav-link"><span class="nav-num">B</span><span class="nav-text">倒向随机微分方程 (BSDE)</span></a></li><li><a href="appendix-c.html" class="nav-link"><span class="nav-num">C</span><span class="nav-text">信息几何与分数函数的力学解释</span></a></li></ul>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="https://zsc.github.io/diffusion_tutorial/" target="_blank" rel="noopener">原始站点 ↗</a>
+      <a href="https://github.com/zsc/diffusion_tutorial" target="_blank" rel="noopener">GitHub 源码 ↗</a>
+    </div>
+  </div>
+</aside>
+    <div class="main-wrap">
+      <header class="topbar">
+  <div class="topbar-left">
+    <button type="button" class="icon-btn menu-btn" id="menuBtn" aria-label="打开目录">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="breadcrumb"><a href="index.html">扩散模型教程</a> <span class="sep">/</span> <span>15 · 具身智能与人形运动控制</span></div>
+  </div>
+  <div class="topbar-right">
+    <button type="button" class="icon-btn text-btn" id="toggleAllDetails" title="展开或折叠全部习题答案">
+        <span>展开习题</span>
+      </button>
+    <button type="button" class="icon-btn mobile-search-btn" id="mobileSearchBtn" aria-label="搜索">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    </button>
+    <button type="button" class="icon-btn" id="themeToggle" aria-label="切换深浅色主题" title="切换深浅色主题">
+      <svg class="sun-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <svg class="moon-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </div>
+</header>
+      <div class="page-shell">
+        <main class="content">
+          <article class="prose">
+          <div class="article-meta">
+          <span class="meta-pill">核心课程 · 15</span>
+          <span>约 36 分钟阅读</span>
+          <span>约 16,304 字</span>
+        </div>
+          <h1>第15章：具身智能与人形机器人运动控制中的扩散与流匹配</h1>
+<p>在前十四章中，我们的生成舞台主要停留在<strong>数字比特世界</strong>——无论是二维像素网格上的图像、三维时空体素中的视频，还是离散词表上的文本序列，生成样本都不必承受地球引力的拉扯，也不会因为两个像素违背了牛顿第三定律而“摔碎在地板上”。</p>
+<p>然而，过去三年间生成式人工智能最激动人心的跨界革命之一，正是将<strong>去噪扩散概率模型（DDPM，第3章）</strong>、<strong>连续时间分数与概率流ODE（第4–5章）</strong>、<strong>流匹配（Flow Matching，第6章）</strong>、<strong>扩散Transformer（DiT，第7章）</strong>、<strong>分类器引导（Guidance，第9章）</strong>以及<strong>一致性/捷径蒸馏（第14章）</strong>全面注入物理世界的<strong>具身智能（Embodied AI）</strong>，尤其是控制难度位于机器人学金字塔尖的<strong>双足人形机器人全身运动控制与灵巧移动操作（Humanoid Whole-Body Control & Loco-Manipulation）</strong>。</p>
+<p>本章将带您跨越从“生成像素”到“驱动躯体”的物理鸿沟。您将深入理解为什么传统确定性神经网络在人形机器人多模态动作面前会遭遇致命的“模式平均摔倒”，掌握如何用条件流匹配与黎曼流形ODE在毫秒级预算内生成丝滑的高维全身轨迹，学会利用拉格朗日欠驱动动力学与摩擦锥约束对反向扩散过程实施物理引导（Physics-Guided Diffusion），并剖析当前最前沿的“VLM语义大脑 + Flow动作专家 + 1000Hz全身强化学习小脑”三级人形架构（如 <span class="math-inline" data-tex="\pi_0">$\pi_0$</span>、GR00T、Helix 与 DiffuseLoco 范式）以及流策略的强化学习后训练技术。</p>
+<h2 id="章节大纲">章节大纲</h2>
+<h3 id="15-1-从像素生成到躯体控制-为什么人形机器人需要生成式策略">15.1 从像素生成到躯体控制：为什么人形机器人需要生成式策略？</h3>
+<ul>
+<li>确定性回归的“模式平均灾难”与双足失稳几何学</li>
+<li>人形机器人的高维混合状态-动作流形（<span class="math-inline" data-tex="SE(3) \times \mathbb{R}^n">$SE(3) \times \mathbb{R}^n$</span> 与接触模态）</li>
+<li>动作分块（Action Chunking）与闭环复合误差抑制</li>
+<li>倒立摆摔倒时间常数与毫秒级实时采样的生死博弈</li>
+</ul>
+<h3 id="15-2-动作空间上的扩散策略与条件流匹配-flow-matching-policy">15.2 动作空间上的扩散策略与条件流匹配（Flow Matching Policy）</h3>
+<ul>
+<li>视觉/本体条件扩散策略（Diffusion Policy）：把分数函数看作虚拟弹性力场</li>
+<li>为什么具身控制全面转向条件流匹配（CFM）？直线最优传输路径的低截断误差优势</li>
+<li><span class="math-inline" data-tex="SO(3) \times \mathbb{R}^n">$SO(3) \times \mathbb{R}^n$</span> 黎曼流形流匹配：告别骨盆与手腕姿态的欧拉角奇异性</li>
+<li>滚动视界执行（Receding-Horizon Execution）、时域集成与异步流式推理</li>
+</ul>
+<h3 id="15-3-人形机器人全身运动生成与物理引导扩散-whole-body-motion-diffusion">15.3 人形机器人全身运动生成与物理引导扩散（Whole-Body Motion Diffusion）</h3>
+<ul>
+<li>从人类动捕（AMASS）到人形骨骼重定向（Retargeting）的运动先验建模</li>
+<li>纯运动学生成的致命伤：浮空、足底滑移与欠驱动浮动基座动力学违背</li>
+<li>物理引导扩散（Physics-Guided Diffusion）：基于 Tweedie 公式的接触、ZMP 与防碰撞梯度修正</li>
+<li>多步态统一生成控制：DiffuseLoco 与多专家技能流蒸馏</li>
+</ul>
+<h3 id="15-4-快慢多频分层与-vla-流匹配架构-人形全身移动操作">15.4 快慢多频分层与 VLA 流匹配架构：人形全身移动操作</h3>
+<ul>
+<li>三级频率金字塔：10Hz VLM 语义规划 + 50Hz Flow 动作专家 + 1000Hz 全身力控小脑</li>
+<li>双塔 KV-Cache 共享机制：<span class="math-inline" data-tex="\pi_0">$\pi_0$</span> / GR00T / Helix 如何在机载芯片上跑满高频连续控制</li>
+<li>从 10 步到 1 步：自步长捷径流模型（Shortcut Models）与一致性策略蒸馏</li>
+</ul>
+<h3 id="15-5-突破模仿天花板-流与扩散策略的强化学习后训练与世界模型">15.5 突破模仿天花板：流与扩散策略的强化学习后训练与世界模型</h3>
+<ul>
+<li>为什么纯人类遥操作与动捕模仿无法逼近 99.9% 的物理可靠性？</li>
+<li>去噪过程马尔可夫决策（DPPO）、优势加权流匹配（AW-CFM）与源噪声空间残差强化学习</li>
+<li>动作条件视频与隐空间世界模型：在“脑海”中反事实推演全身接触后果</li>
+</ul>
+<h3 id="15-6-本章小结与开放研究问题">15.6 本章小结与开放研究问题</h3>
+<ul>
+<li>前十四章核心数学工具在人形机器人上的全景映射表</li>
+<li>触觉-力矩生成流、控制屏障函数（CBF）硬安全流与具身缩放定律展望</li>
+</ul>
+<hr/>
+<h2 id="15-1-从像素生成到躯体控制-为什么人形机器人需要生成式策略-2">15.1 从像素生成到躯体控制：为什么人形机器人需要生成式策略？</h2>
+<h3 id="15-1-1-确定性回归的-模式平均灾难-与双足失稳几何学">15.1.1 确定性回归的“模式平均灾难”与双足失稳几何学</h3>
+<p>在机器人控制与模仿学习（Imitation Learning）的早期阶段，研究者习惯将策略建模为一个确定性映射 <span class="math-inline" data-tex="\hat{\mathbf{a}} = \pi_\theta(\mathbf{o})">$\hat{\mathbf{a}} = \pi_\theta(\mathbf{o})$</span>，即输入传感器观测 <span class="math-inline" data-tex="\mathbf{o}">$\mathbf{o}$</span>（如相机图像、IMU角速度、关节编码器角度），直接通过均方误差（MSE）回归人类或最优控制专家的示范动作 <span class="math-inline" data-tex="\mathbf{a}">$\mathbf{a}$</span>：</p>
+<div class="math-display" data-tex="\mathcal{L}_{\text{MSE}}(\theta) = \mathbb{E}_{(\mathbf{o}, \mathbf{a}) \sim \mathcal{D}} \left[ \| \pi_\theta(\mathbf{o}) - \mathbf{a} \|_2^2 \right]">$$\mathcal{L}_{\text{MSE}}(\theta) = \mathbb{E}_{(\mathbf{o}, \mathbf{a}) \sim \mathcal{D}} \left[ \| \pi_\theta(\mathbf{o}) - \mathbf{a} \|_2^2 \right]$$</div>
+<p>这套方法在单一固定轨迹的工业机械臂点焊上尚可工作，但一旦移植到<strong>双足人形机器人（Humanoid Robot）</strong>的动态平衡、避障行走或双臂灵巧操作中，就会立刻引发灾难性的“原地劈叉”或“迎头撞墙”。</p>
+<p><strong>问题的起源：物理世界中的对称分岔与多模态最优解</strong></p>
+<p>想象一台 30 自由度的人形机器人正迎面走向一根立柱，或者在直立站定（<span class="math-inline" data-tex="\mathbf{o}_0">$\mathbf{o}_0$</span> 完全对称）时胸口突然遭到一记向后的猛推：</p>
+<ul>
+<li><strong>模式 A（迈左脚后退支撑）</strong>：迅速抬起左脚向后迈出 <span class="math-inline" data-tex="0.35\text{ m}">$0.35\text{ m}$</span> 落地承重，同时右脚蹬地、双臂前摆维持角动量平衡；</li>
+<li><strong>模式 B（迈右脚后退支撑）</strong>：迅速抬起右脚向后迈出 <span class="math-inline" data-tex="0.35\text{ m}">$0.35\text{ m}$</span> 落地承重，左脚保持支撑。</li>
+</ul>
+<p>在人类动捕数据集或强化学习多专家轨迹库 <span class="math-inline" data-tex="\mathcal{D}">$\mathcal{D}$</span> 中，这两种恢复策略在给定相同初始受推状态 <span class="math-inline" data-tex="\mathbf{o}_0">$\mathbf{o}_0$</span> 下的成功概率完全相等，即真实条件动作分布 <span class="math-inline" data-tex="p(\mathbf{a} \mid \mathbf{o}_0)">$p(\mathbf{a} \mid \mathbf{o}_0)$</span> 是一个典型的<strong>强双峰（甚至多峰）非凸分布</strong>：</p>
+<div class="math-display" data-tex="p(\mathbf{a} \mid \mathbf{o}_0) = \frac{1}{2} \mathcal{N}(\mathbf{a};\, \boldsymbol{\mu}_{\text{left}}, \boldsymbol{\Sigma}) + \frac{1}{2} \mathcal{N}(\mathbf{a};\, \boldsymbol{\mu}_{\text{right}}, \boldsymbol{\Sigma})">$$p(\mathbf{a} \mid \mathbf{o}_0) = \frac{1}{2} \mathcal{N}(\mathbf{a};\, \boldsymbol{\mu}_{\text{left}}, \boldsymbol{\Sigma}) + \frac{1}{2} \mathcal{N}(\mathbf{a};\, \boldsymbol{\mu}_{\text{right}}, \boldsymbol{\Sigma})$$</div>
+<p>现在，让我们从变分法角度审视确定性 MSE 损失的全局最优解。固定观测 <span class="math-inline" data-tex="\mathbf{o}_0">$\mathbf{o}_0$</span>，对网络输出向量 <span class="math-inline" data-tex="\hat{\mathbf{a}}">$\hat{\mathbf{a}}$</span> 求一阶变分导数并令其为零：</p>
+<div class="math-display" data-tex="\nabla_{\hat{\mathbf{a}}} \int \| \hat{\mathbf{a}} - \mathbf{a} \|_2^2 \, p(\mathbf{a} \mid \mathbf{o}_0) \, d\mathbf{a} = 2 \int (\hat{\mathbf{a}} - \mathbf{a}) p(\mathbf{a} \mid \mathbf{o}_0) \, d\mathbf{a} = \mathbf{0} \implies \hat{\mathbf{a}}^*(\mathbf{o}_0) = \mathbb{E}[\mathbf{a} \mid \mathbf{o}_0]">$$\nabla_{\hat{\mathbf{a}}} \int \| \hat{\mathbf{a}} - \mathbf{a} \|_2^2 \, p(\mathbf{a} \mid \mathbf{o}_0) \, d\mathbf{a} = 2 \int (\hat{\mathbf{a}} - \mathbf{a}) p(\mathbf{a} \mid \mathbf{o}_0) \, d\mathbf{a} = \mathbf{0} \implies \hat{\mathbf{a}}^*(\mathbf{o}_0) = \mathbb{E}[\mathbf{a} \mid \mathbf{o}_0]$$</div>
+<p>代入上述左右迈步的双峰分布，确定性网络给出的“理论最优预测”竟然是：</p>
+<div class="math-display" data-tex="\hat{\mathbf{a}}^*(\mathbf{o}_0) = \frac{1}{2} \boldsymbol{\mu}_{\text{left}} + \frac{1}{2} \boldsymbol{\mu}_{\text{right}}">$$\hat{\mathbf{a}}^*(\mathbf{o}_0) = \frac{1}{2} \boldsymbol{\mu}_{\text{left}} + \frac{1}{2} \boldsymbol{\mu}_{\text{right}}$$</div>
+<p>在物理空间里，“50% 抬左脚迈步 + 50% 抬右脚迈步”的算术平均值意味着什么？<strong>意味着左右两只脚同时微抬离地、或者双腿僵在原地谁也不迈出去！</strong> 原本处于两个高概率安全谷底之间的算术平均点，恰好落在了概率密度几乎为零的<strong>动力学禁区（零支撑自由落体摔倒区）</strong>！</p>
+<p>💡 <strong>核心洞察：从点估计回归到分布采样生成</strong><br/>
+人形机器人的全身协调运动天然充满了离散接触拓扑切换（左脚先动还是右脚先动、左手抓箱子提手还是双手托底、从障碍左侧绕行还是右侧绕行）。我们真正需要的不是计算条件期望 <span class="math-inline" data-tex="\mathbb{E}[\mathbf{a} \mid \mathbf{o}]">$\mathbb{E}[\mathbf{a} \mid \mathbf{o}]$</span>，而是显式建模整个高维多峰条件分布 <span class="math-inline" data-tex="p_\theta(\mathbf{a} \mid \mathbf{o})">$p_\theta(\mathbf{a} \mid \mathbf{o})$</span>，并在每一次闭环控制周期从其中一个自洽的模式峰中<strong>干净利落地采样一条完整轨迹</strong>。这正是扩散模型与流匹配在具身智能中不可替代的根本原因。</p>
+<h3 id="15-1-2-人形机器人的高维混合状态-动作流形">15.1.2 人形机器人的高维混合状态-动作流形</h3>
+<p>与图像生成中整齐划一的像素张量 <span class="math-inline" data-tex="\mathbf{x} \in [-1, 1]^{H \times W \times 3}">$\mathbf{x} \in [-1, 1]^{H \times W \times 3}$</span> 不同，一台现代全尺寸人形机器人（例如 Unitree G1/H1、Boston Dynamics Electric Atlas、Figure 02 或 Tesla Optimus）的瞬时构型生活在一个<strong>非欧几里得乘积流形（Product Manifold）</strong>上。</p>
+<p>标准浮动基座（Floating-Base）人形机器人的广义坐标 <span class="math-inline" data-tex="\mathbf{q}">$\mathbf{q}$</span> 由两部分拼接而成：</p>
+<div class="math-display" data-tex="\mathbf{q} = (\mathbf{p}_B, \mathbf{R}_B, \mathbf{q}_j) \in \mathbb{R}^3 \times SO(3) \times \mathbb{R}^{n_j}">$$\mathbf{q} = (\mathbf{p}_B, \mathbf{R}_B, \mathbf{q}_j) \in \mathbb{R}^3 \times SO(3) \times \mathbb{R}^{n_j}$$</div>
+<p>其中：</p>
+<ul>
+<li><span class="math-inline" data-tex="\mathbf{p}_B \in \mathbb{R}^3">$\mathbf{p}_B \in \mathbb{R}^3$</span> 是骨盆（根连杆 Root Link）在世界坐标系中的三维质心位置；</li>
+<li><span class="math-inline" data-tex="\mathbf{R}_B \in SO(3) = \{\mathbf{R} \in \mathbb{R}^{3\times 3} \mid \mathbf{R}^\top \mathbf{R} = \mathbf{I}, \det(\mathbf{R}) = +1\}">$\mathbf{R}_B \in SO(3) = \{\mathbf{R} \in \mathbb{R}^{3\times 3} \mid \mathbf{R}^\top \mathbf{R} = \mathbf{I}, \det(\mathbf{R}) = +1\}$</span> 是骨盆的三维空间朝向；</li>
+<li><span class="math-inline" data-tex="\mathbf{q}_j \in \mathbb{R}^{n_j}">$\mathbf{q}_j \in \mathbb{R}^{n_j}$</span> 是全身 <span class="math-inline" data-tex="n_j">$n_j$</span> 个受电机驱动的内部关节转角（通常双腿 <span class="math-inline" data-tex="12">$12$</span> 自由度 + 腰部 <span class="math-inline" data-tex="1\sim 3">$1\sim 3$</span> 自由度 + 双臂 <span class="math-inline" data-tex="14">$14$</span> 自由度 + 颈部/灵巧手，总计 <span class="math-inline" data-tex="n_j \approx 29 \sim 43">$n_j \approx 29 \sim 43$</span>）。</li>
+</ul>
+<p>在控制输出端，具身扩散与流策略通常不直接输出原始电机电流或裸扭矩 <span class="math-inline" data-tex="\boldsymbol{\tau}">$\boldsymbol{\tau}$</span>（因为 50Hz 采样间隔内的裸扭矩开环极易因接触突变而失稳），而是预测送往底层 <strong>1000Hz 关节阻抗/PD 控制器</strong> 的期望目标序列：</p>
+<div class="math-display" data-tex="\boldsymbol{\tau}_{\text{motor}}(t) = \mathbf{K}_p \big(\mathbf{q}_{j,\text{des}}(t) - \mathbf{q}_j(t)\big) + \mathbf{K}_d \big(\dot{\mathbf{q}}_{j,\text{des}}(t) - \dot{\mathbf{q}}_j(t)\big) + \boldsymbol{\tau}_{\text{ff}}(t)">$$\boldsymbol{\tau}_{\text{motor}}(t) = \mathbf{K}_p \big(\mathbf{q}_{j,\text{des}}(t) - \mathbf{q}_j(t)\big) + \mathbf{K}_d \big(\dot{\mathbf{q}}_{j,\text{des}}(t) - \dot{\mathbf{q}}_j(t)\big) + \boldsymbol{\tau}_{\text{ff}}(t)$$</div>
+<p>这样，上层生成模型只需专注于在关节目标位置流形（或上半身末端 <span class="math-inline" data-tex="SE(3)">$SE(3)$</span> 位姿 + 下半身运动速度指令流形）上生成物理协调的参考轨迹，而高频接触阻尼则由底层硬件控制环零延迟消化。</p>
+<h3 id="15-1-3-动作分块-action-chunking-与闭环复合误差抑制">15.1.3 动作分块（Action Chunking）与闭环复合误差抑制</h3>
+<p>如果我们让扩散模型每观测一帧 <span class="math-inline" data-tex="\mathbf{o}_t">$\mathbf{o}_t$</span> 仅去噪生成<strong>单步</strong>动作 <span class="math-inline" data-tex="\mathbf{a}_t \in \mathbb{R}^{d_a}">$\mathbf{a}_t \in \mathbb{R}^{d_a}$</span>，会立即遭遇两个严重问题：</p>
+<ol>
+<li><strong>闭环协变量偏移（Covariate Shift）</strong>：在自回归闭环动力系统 <span class="math-inline" data-tex="\mathbf{s}_{t+1} = f(\mathbf{s}_t, \mathbf{a}_t)">$\mathbf{s}_{t+1} = f(\mathbf{s}_t, \mathbf{a}_t)$</span> 中，单步近似误差 <span class="math-inline" data-tex="\epsilon">$\epsilon$</span> 会使机器人在下一时刻漂移出示范轨迹分布管道，导致长程任务 <span class="math-inline" data-tex="T">$T$</span> 步累积误差以 <span class="math-inline" data-tex="\mathcal{O}(\epsilon T^2)">$\mathcal{O}(\epsilon T^2)$</span> 平方级爆炸；</li>
+<li><strong>时间高频抖动（Temporal Jitter）</strong>：相邻两帧独立采样的高斯初始噪声 <span class="math-inline" data-tex="\mathbf{z}_t, \mathbf{z}_{t+1} \sim \mathcal{N}(\mathbf{0}, \mathbf{I})">$\mathbf{z}_t, \mathbf{z}_{t+1} \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$</span> 即使落在同一模式峰内，也会在单步关节指令间引入不连续的高频毛刺，导致人形机器人全身电机剧烈啸叫发热。</li>
+</ol>
+<p>因此，具身扩散与流策略（以 Chi et al. 提出的 <strong>Diffusion Policy</strong> 和 Physical Intelligence 提出的 <strong><span class="math-inline" data-tex="\pi_0">$\pi_0$</span></strong> 为代表）确立了<strong>动作分块生成（Action Chunking Generation）</strong>黄金标准：模型以过去 <span class="math-inline" data-tex="T_o">$T_o$</span> 帧观测历史 <span class="math-inline" data-tex="\mathbf{O}_t = [\mathbf{o}_{t-T_o+1}, \dots, \mathbf{o}_t]">$\mathbf{O}_t = [\mathbf{o}_{t-T_o+1}, \dots, \mathbf{o}_t]$</span> 为条件，一次性在联合轨迹空间 <span class="math-inline" data-tex="\mathbb{R}^{H \times d_a}">$\mathbb{R}^{H \times d_a}$</span> 中生成<strong>未来整整 <span class="math-inline" data-tex="H">$H$</span> 步的连贯动作矩阵</strong>：</p>
+<div class="math-display" data-tex="\mathbf{A}_t = \begin{bmatrix} \mathbf{a}_{t} \\ \mathbf{a}_{t+1} \\ \vdots \\ \mathbf{a}_{t+H-1} \end{bmatrix} \in \mathbb{R}^{H \times d_a}">$$\mathbf{A}_t = \begin{bmatrix} \mathbf{a}_{t} \\ \mathbf{a}_{t+1} \\ \vdots \\ \mathbf{a}_{t+H-1} \end{bmatrix} \in \mathbb{R}^{H \times d_a}$$</div>
+<p>例如在 <span class="math-inline" data-tex="50\text{ Hz}">$50\text{ Hz}$</span> 控制频率下，取预测视界 <span class="math-inline" data-tex="H = 32">$H = 32$</span> 或 <span class="math-inline" data-tex="50">$50$</span>（即未来 <span class="math-inline" data-tex="0.64 \sim 1.0">$0.64 \sim 1.0$</span> 秒的完整迈步或伸手轨迹）。通过一维时序卷积或跨时间步自注意力机制，去噪网络在单次生成过程中同时约束了整段轨迹的位置、速度 <span class="math-inline" data-tex="\Delta \mathbf{a}">$\Delta \mathbf{a}$</span> 与加速度 <span class="math-inline" data-tex="\Delta^2 \mathbf{a}">$\Delta^2 \mathbf{a}$</span> 光滑性，并将任务的有效决策步数从 <span class="math-inline" data-tex="T">$T$</span> 压缩为 <span class="math-inline" data-tex="T / T_a">$T / T_a$</span>（<span class="math-inline" data-tex="T_a \le H">$T_a \le H$</span> 为每次实际滚动执行的步数），从根源上斩断了平方级复合误差链条。</p>
+<h3 id="15-1-4-倒立摆摔倒时间常数与毫秒级实时采样的生死博弈">15.1.4 倒立摆摔倒时间常数与毫秒级实时采样的生死博弈</h3>
+<p>将扩散模型搬上双足人形机器人，最大的工程拦路虎是<strong>硬实时推理延迟（Hard Real-Time Latency）</strong>。</p>
+<p>让我们算一笔严酷的物理账：将站立的人形机器人简化为质心高度 <span class="math-inline" data-tex="h \approx 0.90\text{ m}">$h \approx 0.90\text{ m}$</span> 的线性倒立摆（Linear Inverted Pendulum Model, LIPM），其动力学方程为：</p>
+<div class="math-display" data-tex="\ddot{x}_{\text{CoM}} = \frac{g}{h} (x_{\text{CoM}} - x_{\text{ZMP}}) \implies \omega_0 = \sqrt{\frac{g}{h}} \approx \sqrt{\frac{9.81}{0.90}} \approx 3.30\text{ rad/s}">$$\ddot{x}_{\text{CoM}} = \frac{g}{h} (x_{\text{CoM}} - x_{\text{ZMP}}) \implies \omega_0 = \sqrt{\frac{g}{h}} \approx \sqrt{\frac{9.81}{0.90}} \approx 3.30\text{ rad/s}$$</div>
+<p>该不稳定鞍点系统的发散特征时间常数为 <span class="math-inline" data-tex="\tau_{\text{fall}} = 1 / \omega_0 \approx 303\text{ ms}">$\tau_{\text{fall}} = 1 / \omega_0 \approx 303\text{ ms}$</span>！这意味着，当机器人脚下一滑产生微小倾角偏差 <span class="math-inline" data-tex="\delta\theta_0">$\delta\theta_0$</span> 时，倾角误差会按 <span class="math-inline" data-tex="\delta\theta(t) \approx \delta\theta_0 \cosh(\omega_0 t)">$\delta\theta(t) \approx \delta\theta_0 \cosh(\omega_0 t)$</span> 呈指数级发散：</p>
+<ul>
+<li>若生成模型像早期图像 DDPM 那样花费 <span class="math-inline" data-tex="1000\text{ ms}">$1000\text{ ms}$</span> 跑 100 步去噪，倾角误差已经放大了 <span class="math-inline" data-tex="\cosh(3.3) \approx 13.6">$\cosh(3.3) \approx 13.6$</span> 倍，机器人早已重重拍在地板上；</li>
+<li>要保证闭环系统的相位裕度稳定，<strong>全身运动层生成一次动作块的端到端推理延迟必须严格压在 <span class="math-inline" data-tex="5 \sim 20\text{ ms}">$5 \sim 20\text{ ms}$</span> 以内</strong>（灵巧手眼操作层亦需压在 <span class="math-inline" data-tex="30 \sim 50\text{ ms}">$30 \sim 50\text{ ms}$</span> 以内）！</li>
+</ul>
+<table>
+  <thead>
+    <tr>
+      <th>生成范式与采样技术</th>
+      <th>对应前序章节</th>
+      <th>所需函数评估次数 (NFE)</th>
+      <th>机载 Orin 典型延迟 (300M 动作头)</th>
+      <th>人形控制适用层级</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>标准 DDPM 随机反向采样</td>
+      <td>第 3 章</td>
+      <td>100 ~ 1000 步</td>
+      <td>450 ~ 4500 ms</td>
+      <td>仅限离线动捕合成，不可闭环上机</td>
+    </tr>
+    <tr>
+      <td>DDIM / DPM-Solver++ 加速采样</td>
+      <td>第 8 章</td>
+      <td>10 ~ 20 步</td>
+      <td>25 ~ 55 ms</td>
+      <td>20Hz 上半身准静态桌面操作</td>
+    </tr>
+    <tr>
+      <td>条件流匹配 (CFM / Rectified Flow)</td>
+      <td>第 6 章</td>
+      <td>4 ~ 10 步 (欧拉法)</td>
+      <td>8 ~ 22 ms</td>
+      <td><strong>50Hz 双臂灵巧操作与全身移动指令</strong></td>
+    </tr>
+    <tr>
+      <td>一致性策略 / 自步长捷径流 (Shortcut)</td>
+      <td>第 14 章</td>
+      <td>1 ~ 2 步</td>
+      <td><strong>1.2 ~ 3.0 ms</strong></td>
+      <td><strong>100~500Hz 高动态全身双足抗扰控制</strong></td>
+    </tr>
+  </tbody>
+</table>
+<p>正是这张延迟账本，推动了具身生成控制从早期的 DDPM 迅速演进到<strong>条件流匹配（第6章）</strong>与<strong>一步/两步一致性捷径蒸馏（第14章）</strong>！</p>
+<details class="study-details"><summary><strong>练习 15.1：双足恢复的多模态崩溃与实时延迟边界推导</strong></summary><div class="details-body">
+<p>考虑一台质心高度 <span class="math-inline" data-tex="h = 0.85\text{ m}">$h = 0.85\text{ m}$</span> 的双足人形机器人在矢状面（前后方向）受到水平冲量扰动后，需要选择落脚点位置 <span class="math-inline" data-tex="u_{\text{step}} \in \mathbb{R}">$u_{\text{step}} \in \mathbb{R}$</span>。假设人类专家数据集包含两种对称恢复模态：（1）向前跨步顶住质心，<span class="math-inline" data-tex="u_1 = +0.32\text{ m}">$u_1 = +0.32\text{ m}$</span>；（2）原地屈髋下蹲并微退半步卸载动量，<span class="math-inline" data-tex="u_2 = -0.28\text{ m}">$u_2 = -0.28\text{ m}$</span>，两者出现概率各为 <span class="math-inline" data-tex="0.5">$0.5$</span>，且物理可行安全集为 <span class="math-inline" data-tex="|u_{\text{step}}| \in [0.22, 0.40]\text{ m}">$|u_{\text{step}}| \in [0.22, 0.40]\text{ m}$</span>。</p>
+<ol>
+  <li><strong>模式平均验证</strong>：若采用 L2（MSE）损失训练确定性 MLP 策略，求其收敛输出 <span class="math-inline" data-tex="\hat{u}_{\text{MSE}}">$\hat{u}_{\text{MSE}}$</span>；若改用 L1（MAE）损失 <span class="math-inline" data-tex="\mathbb{E}[|\hat{u} - u|]">$\mathbb{E}[|\hat{u} - u|]$</span>，其最优解是什么？能否避免落入禁区 <span class="math-inline" data-tex="(-0.22, +0.22)">$(-0.22, +0.22)$</span>？</li>
+  <li><strong>延迟放大计算</strong>：按线性倒立摆 <span class="math-inline" data-tex="\ddot{x} = (g/h)x">$\ddot{x} = (g/h)x$</span> 计算固有发散频率 <span class="math-inline" data-tex="\omega_0">$\omega_0$</span>。若初始等效位置偏差为 <span class="math-inline" data-tex="x(0) = 0.03\text{ m}">$x(0) = 0.03\text{ m}$</span>、初速度 <span class="math-inline" data-tex="\dot{x}(0) = 0.15\text{ m/s}">$\dot{x}(0) = 0.15\text{ m/s}$</span>，对比 <span class="math-inline" data-tex="10\text{ ms}">$10\text{ ms}$</span>（5步流匹配）与 <span class="math-inline" data-tex="150\text{ ms}">$150\text{ ms}$</span>（50步扩散模型）推理盲区结束时的质心漂移位置 <span class="math-inline" data-tex="x(\Delta t)">$x(\Delta t)$</span>。</li>
+</ol>
+<p><strong>参考解析</strong>：</p>
+<ol>
+  <li>MSE 最优解为条件均值 <span class="math-inline" data-tex="\hat{u}_{\text{MSE}} = 0.5 \times 0.32 + 0.5 \times (-0.28) = +0.02\text{ m}">$\hat{u}_{\text{MSE}} = 0.5 \times 0.32 + 0.5 \times (-0.28) = +0.02\text{ m}$</span>；L1 损失的最优解为条件中位数（Median），当双峰权重严格各占 <span class="math-inline" data-tex="0.5">$0.5$</span> 时，区间 <span class="math-inline" data-tex="[-0.28, +0.32]">$[-0.28, +0.32]$</span> 内任意值（含 <span class="math-inline" data-tex="0">$0$</span>）都是次梯度为零的最优解集，神经网络在随机小批量波动下依然会在 <span class="math-inline" data-tex="(-0.22, +0.22)">$(-0.22, +0.22)$</span> 禁区内剧烈横跳，均无法可靠生成单峰动作。</li>
+  <li>固有频率 <span class="math-inline" data-tex="\omega_0 = \sqrt{9.81 / 0.85} \approx 3.397\text{ rad/s}">$\omega_0 = \sqrt{9.81 / 0.85} \approx 3.397\text{ rad/s}$</span>。零输入自由发散解为 <span class="math-inline" data-tex="x(\Delta t) = x(0)\cosh(\omega_0 \Delta t) + \frac{\dot{x}(0)}{\omega_0}\sinh(\omega_0 \Delta t)">$x(\Delta t) = x(0)\cosh(\omega_0 \Delta t) + \frac{\dot{x}(0)}{\omega_0}\sinh(\omega_0 \Delta t)$</span>：
+    <ul>
+      <li>当 <span class="math-inline" data-tex="\Delta t = 0.01\text{ s}">$\Delta t = 0.01\text{ s}$</span>（流匹配 <span class="math-inline" data-tex="10\text{ ms}">$10\text{ ms}$</span>）时：<span class="math-inline" data-tex="x(0.01) \approx 0.03 \times 1.0006 + 0.04416 \times 0.0340 \approx 0.0315\text{ m}">$x(0.01) \approx 0.03 \times 1.0006 + 0.04416 \times 0.0340 \approx 0.0315\text{ m}$</span>（仅漂移 <span class="math-inline" data-tex="1.5\text{ mm}">$1.5\text{ mm}$</span>，完全处于脚掌支撑多边形内，极易救回）；</li>
+      <li>当 <span class="math-inline" data-tex="\Delta t = 0.15\text{ s}">$\Delta t = 0.15\text{ s}$</span>（慢速扩散 <span class="math-inline" data-tex="150\text{ ms}">$150\text{ ms}$</span>）时：<span class="math-inline" data-tex="\omega_0 \Delta t \approx 0.510">$\omega_0 \Delta t \approx 0.510$</span>，<span class="math-inline" data-tex="x(0.15) \approx 0.03 \times 1.133 + 0.04416 \times 0.532 \approx 0.0575\text{ m}">$x(0.15) \approx 0.03 \times 1.133 + 0.04416 \times 0.532 \approx 0.0575\text{ m}$</span>，且速度飙升至 <span class="math-inline" data-tex="\dot{x}(0.15) = x(0)\omega_0\sinh(0.51) + \dot{x}(0)\cosh(0.51) \approx 0.224\text{ m/s}">$\dot{x}(0.15) = x(0)\omega_0\sinh(0.51) + \dot{x}(0)\cosh(0.51) \approx 0.224\text{ m/s}$</span>，捕获点（Capture Point）<span class="math-inline" data-tex="x + \dot{x}/\omega_0 \approx 0.124\text{ m}">$x + \dot{x}/\omega_0 \approx 0.124\text{ m}$</span> 已逼近脚尖前缘极限！</li>
+    </ul>
+  </li>
+</ol>
+</div></details>
+<hr/>
+<h2 id="15-2-动作空间上的扩散策略与条件流匹配-flow-matching-policy-2">15.2 动作空间上的扩散策略与条件流匹配（Flow Matching Policy）</h2>
+<h3 id="15-2-1-视觉-本体条件扩散策略-把分数函数看作虚拟弹性力场">15.2.1 视觉/本体条件扩散策略：把分数函数看作虚拟弹性力场</h3>
+<p>回顾第3章与第4章，<strong>扩散策略（Diffusion Policy）</strong>将机器人未来 <span class="math-inline" data-tex="H">$H$</span> 步动作块 <span class="math-inline" data-tex="\mathbf{A}_t^0 \in \mathbb{R}^{H \times d_a}">$\mathbf{A}_t^0 \in \mathbb{R}^{H \times d_a}$</span>（此处上标 <span class="math-inline" data-tex="k \in \{0, \dots, K\}">$k \in \{0, \dots, K\}$</span> 表示扩散去噪步，下标 <span class="math-inline" data-tex="t">$t$</span> 表示物理控制时刻）视作待生成的数据点。在前向加噪过程中，我们按噪声调度表 <span class="math-inline" data-tex="\bar{\alpha}_k">$\bar{\alpha}_k$</span> 向专家动作块注入高斯噪声：</p>
+<div class="math-display" data-tex="\mathbf{A}_t^k = \sqrt{\bar{\alpha}_k}\,\mathbf{A}_t^0 + \sqrt{1 - \bar{\alpha}_k}\,\boldsymbol{\epsilon}, \qquad \boldsymbol{\epsilon} \sim \mathcal{N}(\mathbf{0}, \mathbf{I})">$$\mathbf{A}_t^k = \sqrt{\bar{\alpha}_k}\,\mathbf{A}_t^0 + \sqrt{1 - \bar{\alpha}_k}\,\boldsymbol{\epsilon}, \qquad \boldsymbol{\epsilon} \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$$</div>
+<p>并训练一个以历史传感器观测编码 <span class="math-inline" data-tex="\mathbf{c}_t = \mathcal{E}_\psi(\mathbf{O}_t)">$\mathbf{c}_t = \mathcal{E}_\psi(\mathbf{O}_t)$</span> 为条件的一维时序卷积 U-Net 或 Diffusion Transformer 噪声预测器 <span class="math-inline" data-tex="\boldsymbol{\epsilon}_\theta(\mathbf{A}_t^k, k, \mathbf{c}_t)">$\boldsymbol{\epsilon}_\theta(\mathbf{A}_t^k, k, \mathbf{c}_t)$</span>：</p>
+<div class="math-display" data-tex="\mathcal{L}_{\text{DP}}(\theta, \psi) = \mathbb{E}_{(\mathbf{O}_t, \mathbf{A}_t^0) \sim \mathcal{D},\; k,\; \boldsymbol{\epsilon}} \left[ \left\| \boldsymbol{\epsilon}_\theta\big(\sqrt{\bar{\alpha}_k}\mathbf{A}_t^0 + \sqrt{1-\bar{\alpha}_k}\boldsymbol{\epsilon},\; k,\; \mathcal{E}_\psi(\mathbf{O}_t)\big) - \boldsymbol{\epsilon} \right\|_2^2 \right]">$$\mathcal{L}_{\text{DP}}(\theta, \psi) = \mathbb{E}_{(\mathbf{O}_t, \mathbf{A}_t^0) \sim \mathcal{D},\; k,\; \boldsymbol{\epsilon}} \left[ \left\| \boldsymbol{\epsilon}_\theta\big(\sqrt{\bar{\alpha}_k}\mathbf{A}_t^0 + \sqrt{1-\bar{\alpha}_k}\boldsymbol{\epsilon},\; k,\; \mathcal{E}_\psi(\mathbf{O}_t)\big) - \boldsymbol{\epsilon} \right\|_2^2 \right]$$</div>
+<p>🔬 <strong>物理与控制视角：分数场就是高维动作空间中的“隐式能量势阱”！</strong><br/>
+由第4章的去噪分数匹配恒等式可知，<span class="math-inline" data-tex="\boldsymbol{\epsilon}_\theta(\mathbf{A}^k, k, \mathbf{c}_t) \approx -\sqrt{1-\bar{\alpha}_k}\,\nabla_{\mathbf{A}^k} \log p_k(\mathbf{A}^k \mid \mathbf{c}_t)">$\boldsymbol{\epsilon}_\theta(\mathbf{A}^k, k, \mathbf{c}_t) \approx -\sqrt{1-\bar{\alpha}_k}\,\nabla_{\mathbf{A}^k} \log p_k(\mathbf{A}^k \mid \mathbf{c}_t)$</span>。如果定义隐式能量函数 <span class="math-inline" data-tex="E_\theta(\mathbf{A}, \mathbf{c}_t) \triangleq -\log p(\mathbf{A} \mid \mathbf{c}_t)">$E_\theta(\mathbf{A}, \mathbf{c}_t) \triangleq -\log p(\mathbf{A} \mid \mathbf{c}_t)$</span>，那么反向去噪更新：</p>
+<div class="math-display" data-tex="\mathbf{A}^{k-1} = \frac{1}{\sqrt{\alpha_k}}\left(\mathbf{A}^k - \frac{1-\alpha_k}{\sqrt{1-\bar{\alpha}_k}}\boldsymbol{\epsilon}_\theta(\mathbf{A}^k, k, \mathbf{c}_t)\right) + \sigma_k \mathbf{z}">$$\mathbf{A}^{k-1} = \frac{1}{\sqrt{\alpha_k}}\left(\mathbf{A}^k - \frac{1-\alpha_k}{\sqrt{1-\bar{\alpha}_k}}\boldsymbol{\epsilon}_\theta(\mathbf{A}^k, k, \mathbf{c}_t)\right) + \sigma_k \mathbf{z}$$</div>
+<p>在力学上完全等价于：<strong>在高维轨迹空间中随机抛下一根杂乱无章的橡皮筋 <span class="math-inline" data-tex="\mathbf{A}^K \sim \mathcal{N}(\mathbf{0}, \mathbf{I})">$\mathbf{A}^K \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$</span>，然后顺着负能量梯度 <span class="math-inline" data-tex="-\nabla_{\mathbf{A}} E_\theta(\mathbf{A}, \mathbf{c}_t)">$-\nabla_{\mathbf{A}} E_\theta(\mathbf{A}, \mathbf{c}_t)$</span> 施加虚拟恢复力，将整根橡皮筋一步步拉进某个局部能量极小谷底（即一条物理协调的人形全身动作轨迹）！</strong> 因为初始噪声 <span class="math-inline" data-tex="\mathbf{A}^K">$\mathbf{A}^K$</span> 打破了左右对称鞍点（分水岭），整根轨迹必然整体滑入左迈步谷底或整体滑入右迈步谷底，绝不会停在分水岭山脊上。</p>
+<h3 id="15-2-2-为什么具身控制全面转向条件流匹配-cfm">15.2.2 为什么具身控制全面转向条件流匹配（CFM）？</h3>
+<p>尽管基于 DDIM（第8章）的 Diffusion Policy 在 10～16 步采样下已经成功驱动了众多桌面机械臂，但在 2024–2026 年的新一代具身基础模型与人形全身控制器（如 Physical Intelligence 的 <strong><span class="math-inline" data-tex="\pi_0 / \pi_{0.5}">$\pi_0 / \pi_{0.5}$</span></strong>、NVIDIA <strong>GR00T</strong>、Figure <strong>Helix</strong> 等）中，技术路线几乎一致地转向了我们在<strong>第6章</strong>系统推导过的<strong>条件流匹配（Conditional Flow Matching, CFM / Rectified Flow）</strong>。</p>
+<p>让我们从机器人实时控制的数值微积分角度，看清流匹配击败传统 DDPM 的三个决定性优势：</p>
+<ol>
+<li><strong>零曲率直线最优传输条件路径（Straight Conditional Paths）</strong>：<br/>设连续流时间 <span class="math-inline" data-tex="\tau \in [0, 1]">$\tau \in [0, 1]$</span>（注意区分：在流匹配惯例中，<span class="math-inline" data-tex="\tau = 0">$\tau = 0$</span> 为标准高斯源噪声 <span class="math-inline" data-tex="\mathbf{A}^0 \sim \mathcal{N}(\mathbf{0}, \mathbf{I})">$\mathbf{A}^0 \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$</span>，<span class="math-inline" data-tex="\tau = 1">$\tau = 1$</span> 为干净专家动作块 <span class="math-inline" data-tex="\mathbf{A}^1 \sim p_{\text{data}}(\cdot \mid \mathbf{c}_t)">$\mathbf{A}^1 \sim p_{\text{data}}(\cdot \mid \mathbf{c}_t)$</span>）。我们在每对噪声与干净动作之间直接构造欧氏直线插值：</li>
+</ol>
+<div class="math-display" data-tex="\mathbf{A}^\tau = (1 - \tau)\mathbf{A}^0 + \tau \mathbf{A}^1, \qquad \frac{d\mathbf{A}^\tau}{d\tau} = \mathbf{A}^1 - \mathbf{A}^0">$$\mathbf{A}^\tau = (1 - \tau)\mathbf{A}^0 + \tau \mathbf{A}^1, \qquad \frac{d\mathbf{A}^\tau}{d\tau} = \mathbf{A}^1 - \mathbf{A}^0$$</div>
+<p>训练目标极其纯粹，无需任何复杂的 <span class="math-inline" data-tex="\alpha_k, \beta_k">$\alpha_k, \beta_k$</span> 余弦噪声调度表或信噪比权重修正：</p>
+<div class="math-display" data-tex="\mathcal{L}_{\text{CFM}}(\theta, \psi) = \mathbb{E}_{\tau \sim \text{Beta}/\mathcal{U}(0,1),\; \mathbf{A}^0 \sim \mathcal{N}(\mathbf{0},\mathbf{I}),\; (\mathbf{O}_t, \mathbf{A}^1) \sim \mathcal{D}} \left[ \left\| \mathbf{v}_\theta\big((1-\tau)\mathbf{A}^0 + \tau \mathbf{A}^1,\; \tau,\; \mathcal{E}_\psi(\mathbf{O}_t)\big) - (\mathbf{A}^1 - \mathbf{A}^0) \right\|_2^2 \right]">$$\mathcal{L}_{\text{CFM}}(\theta, \psi) = \mathbb{E}_{\tau \sim \text{Beta}/\mathcal{U}(0,1),\; \mathbf{A}^0 \sim \mathcal{N}(\mathbf{0},\mathbf{I}),\; (\mathbf{O}_t, \mathbf{A}^1) \sim \mathcal{D}} \left[ \left\| \mathbf{v}_\theta\big((1-\tau)\mathbf{A}^0 + \tau \mathbf{A}^1,\; \tau,\; \mathcal{E}_\psi(\mathbf{O}_t)\big) - (\mathbf{A}^1 - \mathbf{A}^0) \right\|_2^2 \right]$$</div>
+<ol>
+<li><strong>极少步欧拉积分的超低截断误差</strong>：<br/>在真机闭环推理时，只需使用最简单的显式欧拉法（Euler ODE Solver）积分 <span class="math-inline" data-tex="N">$N$</span> 步（步长 <span class="math-inline" data-tex="\Delta\tau = 1/N">$\Delta\tau = 1/N$</span>）：</li>
+</ol>
+<div class="math-display" data-tex="\mathbf{A}^{\tau_{i+1}} = \mathbf{A}^{\tau_i} + \Delta\tau \cdot \mathbf{v}_\theta(\mathbf{A}^{\tau_i}, \tau_i, \mathbf{c}_t), \qquad i = 0, 1, \dots, N-1">$$\mathbf{A}^{\tau_{i+1}} = \mathbf{A}^{\tau_i} + \Delta\tau \cdot \mathbf{v}_\theta(\mathbf{A}^{\tau_i}, \tau_i, \mathbf{c}_t), \qquad i = 0, 1, \dots, N-1$$</div>
+<p>Recall 数值分析基本定理：欧拉法的局部截断误差正比于轨迹对时间的二阶导数（即流线曲率）<span class="math-inline" data-tex="\frac{1}{2}(\Delta\tau)^2 \left\| \frac{d^2 \mathbf{A}^\tau}{d\tau^2} \right\| = \frac{1}{2}(\Delta\tau)^2 \left\| \frac{\partial \mathbf{v}}{\partial \tau} + (\nabla_{\mathbf{A}}\mathbf{v})\mathbf{v} \right\|">$\frac{1}{2}(\Delta\tau)^2 \left\| \frac{d^2 \mathbf{A}^\tau}{d\tau^2} \right\| = \frac{1}{2}(\Delta\tau)^2 \left\| \frac{\partial \mathbf{v}}{\partial \tau} + (\nabla_{\mathbf{A}}\mathbf{v})\mathbf{v} \right\|$</span>。传统 DDPM 的 VP-SDE 概率流路径 <span class="math-inline" data-tex="\sqrt{\bar{\alpha}_t}\mathbf{x}_0 + \sqrt{1-\bar{\alpha}_t}\boldsymbol{\epsilon}">$\sqrt{\bar{\alpha}_t}\mathbf{x}_0 + \sqrt{1-\bar{\alpha}_t}\boldsymbol{\epsilon}$</span> 带有强烈的三角/根号非线性弯曲，步长稍大就会切线飞出流形，导致机器人关节猛烈过冲；而直线流匹配的输运轨迹被尽可能“拉直”，当条件观测已经锁死单一动作模态时，<span class="math-inline" data-tex="\mathbf{v}_\theta">$\mathbf{v}_\theta$</span> 近似为常数向量，<strong>哪怕仅用 <span class="math-inline" data-tex="N = 4 \sim 8">$N = 4 \sim 8$</span> 步欧拉积分也能达到亚度级（<span class="math-inline" data-tex="&lt;0.2^\circ">$&lt;0.2^\circ$</span>）关节精度</strong>！</p>
+<ol>
+<li><strong>时间步采样偏置技巧（<span class="math-inline" data-tex="\pi_0">$\pi_0$</span> 的高噪声段加密采样）</strong>：<br/>在人形动作流匹配实践中，<span class="math-inline" data-tex="\tau \to 0">$\tau \to 0$</span>（高噪声起步段）决定了全局迈步模态选择，而 <span class="math-inline" data-tex="\tau \to 1">$\tau \to 1$</span>（低噪声收尾段）决定了足底落地瞬间的精细柔顺对齐。前沿模型（如 <span class="math-inline" data-tex="\pi_0">$\pi_0$</span>）不采用均匀分布 <span class="math-inline" data-tex="\tau \sim \mathcal{U}(0,1)">$\tau \sim \mathcal{U}(0,1)$</span>，而是采用偏向低信噪比与精细段的偏置 Beta 分布（如 <span class="math-inline" data-tex="\tau = 1 - u,\; u \sim \text{Beta}(1.5, 1.0)">$\tau = 1 - u,\; u \sim \text{Beta}(1.5, 1.0)$</span> 或 Logit-Normal 分布），显著减少了真机落地瞬间的微小颤振。</li>
+</ol>
+<p>⚠️ <strong>真机工程陷阱：动作分位数归一化（Quantile Normalization）决定生死！</strong><br/>
+在人形机器人 <span class="math-inline" data-tex="30+">$30+$</span> 维动作向量中，髋关节大范围摆腿幅度可达 <span class="math-inline" data-tex="\pm 1.2\text{ rad}">$\pm 1.2\text{ rad}$</span>，脚踝微调俯仰可能仅 <span class="math-inline" data-tex="\pm 0.08\text{ rad}">$\pm 0.08\text{ rad}$</span>，而灵巧手开合或躯干线速度指令量纲完全不同。因为源分布 <span class="math-inline" data-tex="\mathbf{A}^0 \sim \mathcal{N}(\mathbf{0}, \mathbf{I})">$\mathbf{A}^0 \sim \mathcal{N}(\mathbf{0}, \mathbf{I})$</span> 在<strong>每一个维度</strong>上的初始噪声标准差恒为 <span class="math-inline" data-tex="1.0">$1.0$</span>，若不归一化直接加噪，脚踝维度的有效信号信噪比会比髋关节低 <span class="math-inline" data-tex="15^2 = 225">$15^2 = 225$</span> 倍，流网络将完全学不到脚踝平衡微操（而脚踝恰恰是人形直立抗倾倒的核心执行器）！工程上<strong>必须</strong>在加噪前按每个动作维度的第 <span class="math-inline" data-tex="1\%">$1\%$</span> 与第 <span class="math-inline" data-tex="99\%">$99\%$</span> 分位数（<span class="math-inline" data-tex="q_{0.01}, q_{0.99}">$q_{0.01}, q_{0.99}$</span>，防止遥操作异常毛刺压缩正常区间）独立线性映射至 <span class="math-inline" data-tex="[-1, +1]">$[-1, +1]$</span>，推理输出后再反归一化回弧度。</p>
+<h3 id="15-2-3-math_167-黎曼流形流匹配-告别骨盆与手腕姿态奇异性">15.2.3 <span class="math-inline" data-tex="SO(3) \times \mathbb{R}^n">$SO(3) \times \mathbb{R}^n$</span> 黎曼流形流匹配：告别骨盆与手腕姿态奇异性</h3>
+<p>当我们需要直接生成人形机器人的骨盆根部姿态 <span class="math-inline" data-tex="\mathbf{R}_B \in SO(3)">$\mathbf{R}_B \in SO(3)$</span> 或双臂手腕在笛卡尔空间的目标旋转矩阵 <span class="math-inline" data-tex="\mathbf{R}_{ee} \in SO(3)">$\mathbf{R}_{ee} \in SO(3)$</span> 时，直接在 <span class="math-inline" data-tex="\mathbb{R}^{3\times 3}">$\mathbb{R}^{3\times 3}$</span> 矩阵元素上做欧氏线性插值 <span class="math-inline" data-tex="(1-\tau)\mathbf{R}_0 + \tau \mathbf{R}_1">$(1-\tau)\mathbf{R}_0 + \tau \mathbf{R}_1$</span> 会使中间矩阵脱离正交群（<span class="math-inline" data-tex="\det \neq 1">$\det \neq 1$</span>），而使用欧拉角 <span class="math-inline" data-tex="(\text{roll}, \text{pitch}, \text{yaw})">$(\text{roll}, \text{pitch}, \text{yaw})$</span> 则会遭遇致命的<strong>万向节死锁（Gimbal Lock）</strong>与 <span class="math-inline" data-tex="\pm\pi">$\pm\pi$</span> 周期跳变梯度爆炸。</p>
+<p>在具身流匹配中，针对 <span class="math-inline" data-tex="SO(3)">$SO(3)$</span> 旋转分量有两种工业级解决方案：</p>
+<ol>
+<li><strong>方案一（工程最简）：6D 连续正交化表征（Zhou et al.）</strong><br/>取旋转矩阵前两列拼成 <span class="math-inline" data-tex="\mathbf{r}_{6d} = [\mathbf{r}_1^\top, \mathbf{r}_2^\top]^\top \in \mathbb{R}^6">$\mathbf{r}_{6d} = [\mathbf{r}_1^\top, \mathbf{r}_2^\top]^\top \in \mathbb{R}^6$</span>，直接在平坦的 <span class="math-inline" data-tex="\mathbb{R}^6">$\mathbb{R}^6$</span> 空间中做标准欧氏流匹配；推理结束得到 <span class="math-inline" data-tex="\hat{\mathbf{r}}_1, \hat{\mathbf{r}}_2">$\hat{\mathbf{r}}_1, \hat{\mathbf{r}}_2$</span> 后，通过可微的 Gram-Schmidt 正交化恢复严格正交矩阵：</li>
+</ol>
+<div class="math-display" data-tex="\mathbf{e}_1 = \frac{\hat{\mathbf{r}}_1}{\|\hat{\mathbf{r}}_1\|_2}, \qquad \mathbf{e}_2 = \frac{\hat{\mathbf{r}}_2 - (\mathbf{e}_1^\top \hat{\mathbf{r}}_2)\mathbf{e}_1}{\|\hat{\mathbf{r}}_2 - (\mathbf{e}_1^\top \hat{\mathbf{r}}_2)\mathbf{e}_1\|_2}, \qquad \mathbf{e}_3 = \mathbf{e}_1 \times \mathbf{e}_2">$$\mathbf{e}_1 = \frac{\hat{\mathbf{r}}_1}{\|\hat{\mathbf{r}}_1\|_2}, \qquad \mathbf{e}_2 = \frac{\hat{\mathbf{r}}_2 - (\mathbf{e}_1^\top \hat{\mathbf{r}}_2)\mathbf{e}_1}{\|\hat{\mathbf{r}}_2 - (\mathbf{e}_1^\top \hat{\mathbf{r}}_2)\mathbf{e}_1\|_2}, \qquad \mathbf{e}_3 = \mathbf{e}_1 \times \mathbf{e}_2$$</div>
+<ol>
+<li><strong>方案二（几何最优）：<span class="math-inline" data-tex="SO(3)">$SO(3)$</span> 黎曼流匹配（Riemannian Flow Matching, Chen & Lipman）</strong><br/>直接在紧李群 <span class="math-inline" data-tex="SO(3)">$SO(3)$</span> 上沿最短测地线（Geodesic，即大圆弧）构造条件流路径！设源分布为 <span class="math-inline" data-tex="SO(3)">$SO(3)$</span> 上的均匀分布（Haar 测度）<span class="math-inline" data-tex="\mathbf{R}_0 \sim \mathcal{U}(SO(3))">$\mathbf{R}_0 \sim \mathcal{U}(SO(3))$</span>，目标旋转为 <span class="math-inline" data-tex="\mathbf{R}_1 \in SO(3)">$\mathbf{R}_1 \in SO(3)$</span>。利用李群对数映射 <span class="math-inline" data-tex="\log: SO(3) \to \mathfrak{so}(3)">$\log: SO(3) \to \mathfrak{so}(3)$</span> 与罗德里格斯指数映射 <span class="math-inline" data-tex="\exp: \mathfrak{so}(3) \to SO(3)">$\exp: \mathfrak{so}(3) \to SO(3)$</span>，测地插值路径为：</li>
+</ol>
+<div class="math-display" data-tex="\mathbf{R}_\tau = \mathbf{R}_0 \exp\Big(\tau \log\big(\mathbf{R}_0^\top \mathbf{R}_1\big)\Big) \in SO(3), \qquad \tau \in [0, 1]">$$\mathbf{R}_\tau = \mathbf{R}_0 \exp\Big(\tau \log\big(\mathbf{R}_0^\top \mathbf{R}_1\big)\Big) \in SO(3), \qquad \tau \in [0, 1]$$</div>
+<p>其在本体切空间 <span class="math-inline" data-tex="\mathfrak{so}(3) \cong \mathbb{R}^3">$\mathfrak{so}(3) \cong \mathbb{R}^3$</span> 中的目标角速度向量（Axis-Angle Vector）是一个与 <span class="math-inline" data-tex="\tau">$\tau$</span> 无关的恒定三维向量 <span class="math-inline" data-tex="\boldsymbol{\omega}_{\text{target}} = \vee\big(\log(\mathbf{R}_0^\top \mathbf{R}_1)\big) \in \mathbb{R}^3">$\boldsymbol{\omega}_{\text{target}} = \vee\big(\log(\mathbf{R}_0^\top \mathbf{R}_1)\big) \in \mathbb{R}^3$</span>！训练时神经网络预测切空间角速度 <span class="math-inline" data-tex="\boldsymbol{\omega}_\theta(\mathbf{R}_\tau, \tau, \mathbf{c}_t) \in \mathbb{R}^3">$\boldsymbol{\omega}_\theta(\mathbf{R}_\tau, \tau, \mathbf{c}_t) \in \mathbb{R}^3$</span> 并最小化 <span class="math-inline" data-tex="\|\boldsymbol{\omega}_\theta - \boldsymbol{\omega}_{\text{target}}\|_2^2">$\|\boldsymbol{\omega}_\theta - \boldsymbol{\omega}_{\text{target}}\|_2^2$</span>；推理采样时每步通过指数映射在球面上做无奇异更新：</p>
+<div class="math-display" data-tex="\mathbf{R}_{\tau + \Delta\tau} = \mathbf{R}_\tau \exp\Big(\Delta\tau \, \big[\boldsymbol{\omega}_\theta(\mathbf{R}_\tau, \tau, \mathbf{c}_t)\big]_\times\Big)">$$\mathbf{R}_{\tau + \Delta\tau} = \mathbf{R}_\tau \exp\Big(\Delta\tau \, \big[\boldsymbol{\omega}_\theta(\mathbf{R}_\tau, \tau, \mathbf{c}_t)\big]_\times\Big)$$</div>
+<p>无论人形机器人做前空翻、侧手翻还是 360 度回旋踢，每一步迭代都严格驻留在 <span class="math-inline" data-tex="SO(3)">$SO(3)$</span> 流形表面，彻底免疫万向节死锁！</p>
+<h3 id="15-2-4-滚动视界执行与异步块间平滑衔接">15.2.4 滚动视界执行与异步块间平滑衔接</h3>
+<p>在真机闭环中，假设流策略每次预测 <span class="math-inline" data-tex="H = 32">$H = 32$</span> 步动作块，如果我们把 32 步全部执行完再看下一眼传感器，这 <span class="math-inline" data-tex="640\text{ ms}">$640\text{ ms}$</span> 期间机器人就成了“瞎子”。因此标准做法是采用类似模型预测控制（MPC）的<strong>滚动视界执行（Receding-Horizon Execution）</strong>：每次仅执行前 <span class="math-inline" data-tex="T_a = 8">$T_a = 8$</span> 步（<span class="math-inline" data-tex="160\text{ ms}">$160\text{ ms}$</span>），便立即触发新一轮采样。</p>
+<p>但需要注意一个人形机器人特有的动力学问题：<strong>块边界加速度跳变（Chunk Boundary Discontinuity）</strong>。由于新一轮采样抽取了全新的随机源噪声 <span class="math-inline" data-tex="\mathbf{A}^0_{\text{new}}">$\mathbf{A}^0_{\text{new}}$</span>，新动作块的第 0 步与旧动作块尚未执行的第 8 步之间可能存在 <span class="math-inline" data-tex="2^\circ \sim 4^\circ">$2^\circ \sim 4^\circ$</span> 的突变，在底层高增益 <span class="math-inline" data-tex="K_p">$K_p$</span> 放大下会引发机身顿挫抖动！常用工程消抖方案有两种：</p>
+<ul>
+<li><strong>因果指数时域加权融合（Temporal Ensembling）</strong>：对同一物理时刻 <span class="math-inline" data-tex="t">$t$</span> 来自过去多个重叠动作块的预测值按指数衰减权重 <span class="math-inline" data-tex="w_i = \exp(-m \cdot i)">$w_i = \exp(-m \cdot i)$</span> 加权平均（仅在确认不跨多峰分岔时开启）；</li>
+<li><strong>前缀动作锚定引导（Prefix Inpainting / Real-Time Chunking, RTC）</strong>：在开启下一轮异步流推理的 <span class="math-inline" data-tex="15\text{ ms}">$15\text{ ms}$</span> 计算窗口内，机器人已经在执行旧动作块的第 <span class="math-inline" data-tex="0 \sim 2">$0 \sim 2$</span> 步；我们将新动作块的前缀步硬固定（Inpaint）为已承诺执行的轨迹点，迫使条件流向量场生成一条在位置与速度上与当前真实运动状态<strong><span class="math-inline" data-tex="C^1">$C^1$</span> 相切无缝衔接</strong>的后续轨迹！</li>
+</ul>
+<p>下面我们给出一段完整、模块化、可直接用于人形机器人 29 自由度全身关节流匹配策略训练与实时推理的 PyTorch 核心实现（融合第7章 DiT 的 <strong>AdaLN-Zero</strong> 条件调制机制）：</p>
+<pre><code class="language-python">import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class SinusoidalFlowTimeEmb(nn.Module):
+    &quot;&quot;&quot;连续流时间 tau in [0, 1] 的低频平滑傅里叶编码&quot;&quot;&quot;
+    def __init__(self, dim: int = 128):
+        super().__init__()
+        half = dim // 2
+        # 注意：tau 属于 [0, 1]，最高频率控制在 16*pi 以保证少步欧拉ODE高度平滑
+        freqs = torch.exp(torch.linspace(0.0, math.log(16.0), half)) * math.pi
+        self.register_buffer(&quot;freqs&quot;, freqs)
+        self.mlp = nn.Sequential(nn.Linear(dim, dim * 2), nn.SiLU(), nn.Linear(dim * 2, dim))
+
+    def forward(self, tau: torch.Tensor) -&gt; torch.Tensor:
+        # tau: (B, 1) -&gt; (B, dim)
+        args = tau * self.freqs.unsqueeze(0)
+        emb = torch.cat([torch.sin(args), torch.cos(args)], dim=-1)
+        return self.mlp(emb)
+
+
+class AdaLNFlowBlock(nn.Module):
+    &quot;&quot;&quot;受第7章 DiT 启发的一维时序动作块 AdaLN-Zero Transformer 层&quot;&quot;&quot;
+    def __init__(self, d_model: int = 256, n_heads: int = 8):
+        super().__init__()
+        self.norm1 = nn.LayerNorm(d_model, elementwise_affine=False)
+        self.attn = nn.MultiheadAttention(d_model, n_heads, batch_first=True)
+        self.norm2 = nn.LayerNorm(d_model, elementwise_affine=False)
+        self.ffn = nn.Sequential(
+            nn.Linear(d_model, d_model * 4), nn.SiLU(), nn.Linear(d_model * 4, d_model)
+        )
+        # AdaLN-Zero 调制参数预测: (shift1, scale1, gate1, shift2, scale2, gate2)
+        self.ada_mod = nn.Sequential(nn.SiLU(), nn.Linear(d_model, 6 * d_model))
+        nn.init.zeros_(self.ada_mod[-1].weight)
+        nn.init.zeros_(self.ada_mod[-1].bias)
+
+    def forward(self, x: torch.Tensor, cond: torch.Tensor) -&gt; torch.Tensor:
+        # x: (B, H, D), cond: (B, D)
+        b1, s1, g1, b2, s2, g2 = self.ada_mod(cond).unsqueeze(1).chunk(6, dim=-1)
+        h = self.norm1(x) * (1.0 + s1) + b1
+        attn_out, _ = self.attn(h, h, h)
+        x = x + g1 * attn_out
+        h2 = self.norm2(x) * (1.0 + s2) + b2
+        x = x + g2 * self.ffn(h2)
+        return x
+
+
+class HumanoidFlowMatchingPolicy(nn.Module):
+    &quot;&quot;&quot;
+    人形机器人全身条件流匹配策略 v_theta(A^tau, tau, obs_history)
+    默认配置: 29个关节自由度, 预测未来 H=32 步 (50Hz下 0.64s) 连续归一化关节目标
+    &quot;&quot;&quot;
+    def __init__(self, obs_dim: int = 96, action_dim: int = 29, horizon: int = 32, d_model: int = 256):
+        super().__init__()
+        self.action_dim = action_dim
+        self.horizon = horizon
+        self.act_proj = nn.Linear(action_dim, d_model)
+        self.pos_emb = nn.Parameter(torch.randn(1, horizon, d_model) * 0.02)
+        self.time_emb = SinusoidalFlowTimeEmb(d_model)
+        self.obs_encoder = nn.Sequential(
+            nn.Linear(obs_dim, d_model), nn.SiLU(), nn.Linear(d_model, d_model)
+        )
+        self.blocks = nn.ModuleList([AdaLNFlowBlock(d_model, n_heads=8) for _ in range(4)])
+        self.final_norm = nn.LayerNorm(d_model)
+        self.vel_head = nn.Linear(d_model, action_dim)
+
+    def forward(self, a_tau: torch.Tensor, tau: torch.Tensor, obs_cond: torch.Tensor) -&gt; torch.Tensor:
+        &quot;&quot;&quot;
+        a_tau: (B, H, action_dim) 中间插值动作块
+        tau:   (B, 1)             流时间 in [0, 1]
+        obs_cond: (B, obs_dim)    本体历史 + 视觉/任务条件向量
+        返回预测流速度场 v_theta: (B, H, action_dim)
+        &quot;&quot;&quot;
+        x = self.act_proj(a_tau) + self.pos_emb
+        global_cond = self.time_emb(tau) + self.obs_encoder(obs_cond)
+        for blk in self.blocks:
+            x = blk(x, global_cond)
+        return self.vel_head(self.final_norm(x))
+
+    def compute_cfm_loss(self, obs_cond: torch.Tensor, a_expert_norm: torch.Tensor) -&gt; torch.Tensor:
+        &quot;&quot;&quot;第6章最优传输直线条件流匹配损失 (支持高噪段偏置 Beta 采样)&quot;&quot;&quot;
+        B = a_expert_norm.shape[0]
+        device = a_expert_norm.device
+        # 采用 π0 风格的偏置时间采样，强化起步模态分流与末端精细落地段监督
+        u = torch.distributions.Beta(1.5, 1.0).sample((B, 1)).to(device)
+        tau = 1.0 - 0.999 * u
+        a0 = torch.randn_like(a_expert_norm)
+        a_tau = (1.0 - tau.unsqueeze(-1)) * a0 + tau.unsqueeze(-1) * a_expert_norm
+        target_velocity = a_expert_norm - a0
+        pred_velocity = self.forward(a_tau, tau, obs_cond)
+        return F.mse_loss(pred_velocity, target_velocity)
+
+    @torch.no_grad()
+    def sample_realtime(self, obs_cond: torch.Tensor, steps: int = 6, prefix_anchor: torch.Tensor = None) -&gt; torch.Tensor:
+        &quot;&quot;&quot;
+        机载实时中点/欧拉 ODE 积分器 (默认仅需 6 步 NFE!)
+        可选 prefix_anchor: (B, K_prefix, action_dim) 硬锚定前 K 步以保证块间 C^1 平滑无缝衔接!
+        &quot;&quot;&quot;
+        B = obs_cond.shape[0]
+        a = torch.randn(B, self.horizon, self.action_dim, device=obs_cond.device)
+        dtau = 1.0 / steps
+        for i in range(steps):
+            tau = torch.full((B, 1), (i + 0.5) * dtau, device=obs_cond.device)
+            v = self.forward(a, tau, obs_cond)
+            a = a + dtau * v
+            if prefix_anchor is not None:
+                k_pre = prefix_anchor.shape[1]
+                # 将前缀步约束在真实承诺轨迹对应的条件直线流形上
+                t_next = (i + 1) * dtau
+                a[:, :k_pre, :] = (1.0 - t_next) * a[:, :k_pre, :] + t_next * prefix_anchor
+        return a
+</code></pre>
+<details class="study-details"><summary><strong>练习 15.2：为什么单条条件路径是直线，学习到的边缘向量场却仍有微弱曲率？</strong></summary><div class="details-body">
+<p>在第6章与 15.2.2 节中，每对 <span class="math-inline" data-tex="(\mathbf{A}^0, \mathbf{A}^1)">$(\mathbf{A}^0, \mathbf{A}^1)$</span> 的条件插值路径 <span class="math-inline" data-tex="\mathbf{A}^\tau = (1-\tau)\mathbf{A}^0 + \tau\mathbf{A}^1">$\mathbf{A}^\tau = (1-\tau)\mathbf{A}^0 + \tau\mathbf{A}^1$</span> 都是严格零曲率的欧氏直线。请思考并推导：</p>
+<ol>
+  <li><strong>单模态极限</strong>：若给定观测 <span class="math-inline" data-tex="\mathbf{o}_t">$\mathbf{o}_t$</span> 后，专家动作几乎退化为单一点 <span class="math-inline" data-tex="\mathbf{A}^1 \equiv \mathbf{a}^*">$\mathbf{A}^1 \equiv \mathbf{a}^*$</span>（狄拉克 <span class="math-inline" data-tex="\delta">$\delta$</span> 分布），写出精确的边缘最优向量场 <span class="math-inline" data-tex="\mathbf{v}^*(\mathbf{A}^\tau, \tau, \mathbf{o}_t)">$\mathbf{v}^*(\mathbf{A}^\tau, \tau, \mathbf{o}_t)$</span> 表达式，并证明此时 <strong><span class="math-inline" data-tex="N=1">$N=1$</span> 步欧拉积分</strong> 即可 100% 精确命中 <span class="math-inline" data-tex="\mathbf{a}^*">$\mathbf{a}^*$</span>！</li>
+  <li><strong>多模态交叉曲率</strong>：当 <span class="math-inline" data-tex="p(\mathbf{A}^1 \mid \mathbf{o}_t) = \frac{1}{2}\delta_{\mathbf{a}_L} + \frac{1}{2}\delta_{\mathbf{a}_R}">$p(\mathbf{A}^1 \mid \mathbf{o}_t) = \frac{1}{2}\delta_{\mathbf{a}_L} + \frac{1}{2}\delta_{\mathbf{a}_R}$</span> 为左右两个对称落脚点时，为什么在 <span class="math-inline" data-tex="\tau \in (0, 1)">$\tau \in (0, 1)$</span> 处边缘速度场 <span class="math-inline" data-tex="\mathbf{v}^*(\mathbf{A}^\tau, \tau) = \mathbb{E}[\mathbf{A}^1 - \mathbf{A}^0 \mid \mathbf{A}^\tau]">$\mathbf{v}^*(\mathbf{A}^\tau, \tau) = \mathbb{E}[\mathbf{A}^1 - \mathbf{A}^0 \mid \mathbf{A}^\tau]$</span> 的积分流线不再是完全笔直的直线（因此仍需 <span class="math-inline" data-tex="4 \sim 8">$4 \sim 8$</span> 步积分）？</li>
+</ol>
+<p><strong>参考解析</strong>：</p>
+<ol>
+  <li>当 <span class="math-inline" data-tex="\mathbf{A}^1 \equiv \mathbf{a}^*">$\mathbf{A}^1 \equiv \mathbf{a}^*$</span> 确定时，由 <span class="math-inline" data-tex="\mathbf{A}^\tau = (1-\tau)\mathbf{A}^0 + \tau\mathbf{a}^*">$\mathbf{A}^\tau = (1-\tau)\mathbf{A}^0 + \tau\mathbf{a}^*$</span> 可唯一反解出 <span class="math-inline" data-tex="\mathbf{A}^0 = \frac{\mathbf{A}^\tau - \tau\mathbf{a}^*}{1-\tau}">$\mathbf{A}^0 = \frac{\mathbf{A}^\tau - \tau\mathbf{a}^*}{1-\tau}$</span>。于是边缘向量场为：
+  
+
+<div class="math-display" data-tex="\mathbf{v}^*(\mathbf{A}^\tau, \tau) = \mathbf{a}^* - \mathbf{A}^0 = \frac{\mathbf{a}^* - \mathbf{A}^\tau}{1-\tau}">$$\mathbf{v}^*(\mathbf{A}^\tau, \tau) = \mathbf{a}^* - \mathbf{A}^0 = \frac{\mathbf{a}^* - \mathbf{A}^\tau}{1-\tau}$$</div>
+
+
+  在 <span class="math-inline" data-tex="\tau = 0">$\tau = 0$</span> 处做 <span class="math-inline" data-tex="N=1">$N=1$</span> 步（<span class="math-inline" data-tex="\Delta\tau = 1">$\Delta\tau = 1$</span>）欧拉更新：<span class="math-inline" data-tex="\mathbf{A}^1 = \mathbf{A}^0 + 1 \cdot \mathbf{v}^*(\mathbf{A}^0, 0) = \mathbf{A}^0 + (\mathbf{a}^* - \mathbf{A}^0) = \mathbf{a}^*">$\mathbf{A}^1 = \mathbf{A}^0 + 1 \cdot \mathbf{v}^*(\mathbf{A}^0, 0) = \mathbf{A}^0 + (\mathbf{a}^* - \mathbf{A}^0) = \mathbf{a}^*$</span>，一步精确无误差！</li>
+  <li>当存在左右双峰 <span class="math-inline" data-tex="\mathbf{a}_L, \mathbf{a}_R">$\mathbf{a}_L, \mathbf{a}_R$</span> 且 <span class="math-inline" data-tex="\mathbf{A}^0, \mathbf{A}^1">$\mathbf{A}^0, \mathbf{A}^1$</span> 独立配对采样时，从左侧高斯噪声连往右峰 <span class="math-inline" data-tex="\mathbf{a}_R">$\mathbf{a}_R$</span> 的直线与从右侧高斯噪声连往左峰 <span class="math-inline" data-tex="\mathbf{a}_L">$\mathbf{a}_L$</span> 的直线会在中间 <span class="math-inline" data-tex="\tau \in (0, 0.5)">$\tau \in (0, 0.5)$</span> 处发生<strong>几何交叉（Crossing Paths）</strong>！由于常微分方程的积分曲线不能相交（Picard-Lindelöf 唯一性定理），边缘条件期望向量场 <span class="math-inline" data-tex="\mathbf{v}^*(\mathbf{A}^\tau, \tau)">$\mathbf{v}^*(\mathbf{A}^\tau, \tau)$</span> 会在交叉区自动将两条交叉直线“解开重连”成两条互不相交的平滑微弯流线（这正是 Liu et al. <strong>Rectified Flow Reflow</strong> 通过二次重配对进一步拉直为 1 步生成的理论基础！）。</li>
+</ol>
+</div></details>
+<hr/>
+<h2 id="15-3-人形机器人全身运动生成与物理引导扩散-whole-body-motion-diffusion-2">15.3 人形机器人全身运动生成与物理引导扩散（Whole-Body Motion Diffusion）</h2>
+<h3 id="15-3-1-从人类动捕-amass-到人形骨骼重定向的运动先验建模">15.3.1 从人类动捕（AMASS）到人形骨骼重定向的运动先验建模</h3>
+<p>要让一台 1.7 米高的人形机器人走出自然舒展的步伐、弯腰搬起箱子、甚至随音乐起舞或摔倒后自己爬起来，人类互联网和光学动作捕捉库（如 <strong>AMASS</strong>、<strong>LAFAN1</strong>，包含数十小时的真人全身骨骼运动）是最宝贵的先验金矿。</p>
+<p>然而，真人的骨骼比例、关节自由度轴向（例如人肩关节是球窝关节，而机器人肩部通常是三个正交串联伺服电机）以及质量分布与机器人硬件存在显著的<strong>形态鸿沟（Morphological Gap）</strong>。现代具身运动扩散管线通常分为两步建立<strong>机器人原生运动先验</strong>：</p>
+<ol>
+<li><strong>运动学与接触保持重定向（Kinematic & Contact-Preserving Retargeting）</strong>：通过微分逆运动学优化（如 Mink / Pinocchio QP-IK），在严格遵守机器人关节角限位 <span class="math-inline" data-tex="[\mathbf{q}_{\min}, \mathbf{q}_{\max}]">$[\mathbf{q}_{\min}, \mathbf{q}_{\max}]$</span> 与速度限位 <span class="math-inline" data-tex="|\dot{\mathbf{q}}| \le \dot{\mathbf{q}}_{\max}">$|\dot{\mathbf{q}}| \le \dot{\mathbf{q}}_{\max}$</span> 的前提下，将真人关键点轨迹映射为机器人状态序列，并显式提取左右脚掌的离散触地指示掩码 <span class="math-inline" data-tex="\mathbf{c}_t = [c_{t,L}, c_{t,R}]^\top \in \{0, 1\}^2">$\mathbf{c}_t = [c_{t,L}, c_{t,R}]^\top \in \{0, 1\}^2$</span>；</li>
+<li><strong>全身运动扩散模型（Humanoid Motion Diffusion Model, MDM / MotionLCM）</strong>：将长度为 <span class="math-inline" data-tex="L">$L$</span> 帧的全身轨迹张量 <span class="math-inline" data-tex="\mathbf{X}_{1:L} \in \mathbb{R}^{L \times D_x}">$\mathbf{X}_{1:L} \in \mathbb{R}^{L \times D_x}$</span>（每帧包含根部高度 <span class="math-inline" data-tex="z_B">$z_B$</span>、根部相对水平线速度 <span class="math-inline" data-tex="\mathbf{v}_{B,xy}">$\mathbf{v}_{B,xy}$</span>、偏航角速度 <span class="math-inline" data-tex="\omega_{B,z}">$\omega_{B,z}$</span>、重力在骨盆系下的投影向量 <span class="math-inline" data-tex="\mathbf{g}_B">$\mathbf{g}_B$</span>、关节角 <span class="math-inline" data-tex="\mathbf{q}_j">$\mathbf{q}_j$</span>、关节角速度 <span class="math-inline" data-tex="\dot{\mathbf{q}}_j">$\dot{\mathbf{q}}_j$</span> 及足底接触概率 <span class="math-inline" data-tex="\mathbf{c}_t">$\mathbf{c}_t$</span>）作为扩散生成目标，以高层文本语义（<code>&quot;walk forward then crouch to pick up box&quot;</code>）、VR 遥操作稀疏三点（头显 + 双手柄 <span class="math-inline" data-tex="SE(3)">$SE(3)$</span> 位姿，如 <strong>OmniH2O</strong>）或前方高程地形图（Heightmap）作为条件生成全身参考运动！</li>
+</ol>
+<h3 id="15-3-2-纯运动学生成的致命伤-浮空-滑步与欠驱动动力学违背">15.3.2 纯运动学生成的致命伤：浮空、滑步与欠驱动动力学违背</h3>
+<p>如果你把计算机图形学（CG 动画）中训练好的 Motion Diffusion Model 输出的关节轨迹直接发给一台真实人形机器人的电机，机器人几乎在 <strong>0.5 秒内就会摔倒</strong>！为什么？</p>
+<p>因为在动画电影里，角色骨盆在世界系里的位移 <span class="math-inline" data-tex="(\mathbf{p}_B(t), \mathbf{R}_B(t))">$(\mathbf{p}_B(t), \mathbf{R}_B(t))$</span> 是由渲染器“上帝之手”直接摆上去的；而在真实物理世界里，<strong>人形机器人的骨盆上并没有安装火箭推进器</strong>！其全身多刚体动力学由拉格朗日操纵器方程严格统治：</p>
+<div class="math-display" data-tex="\begin{bmatrix} \mathbf{M}_{uu}(\mathbf{q}) &amp; \mathbf{M}_{ua}(\mathbf{q}) \\ \mathbf{M}_{au}(\mathbf{q}) &amp; \mathbf{M}_{aa}(\mathbf{q}) \end{bmatrix} \begin{bmatrix} \ddot{\mathbf{q}}_u \\ \ddot{\mathbf{q}}_a \end{bmatrix} + \begin{bmatrix} \mathbf{h}_u(\mathbf{q}, \dot{\mathbf{q}}) \\ \mathbf{h}_a(\mathbf{q}, \dot{\mathbf{q}}) \end{bmatrix} = \begin{bmatrix} \mathbf{0}_{6\times 1} \\ \boldsymbol{\tau}_a \end{bmatrix} + \begin{bmatrix} \mathbf{J}_{c,u}^\top(\mathbf{q}) \\ \mathbf{J}_{c,a}^\top(\mathbf{q}) \end{bmatrix} \boldsymbol{\lambda}">$$\begin{bmatrix} \mathbf{M}_{uu}(\mathbf{q}) &amp; \mathbf{M}_{ua}(\mathbf{q}) \\ \mathbf{M}_{au}(\mathbf{q}) &amp; \mathbf{M}_{aa}(\mathbf{q}) \end{bmatrix} \begin{bmatrix} \ddot{\mathbf{q}}_u \\ \ddot{\mathbf{q}}_a \end{bmatrix} + \begin{bmatrix} \mathbf{h}_u(\mathbf{q}, \dot{\mathbf{q}}) \\ \mathbf{h}_a(\mathbf{q}, \dot{\mathbf{q}}) \end{bmatrix} = \begin{bmatrix} \mathbf{0}_{6\times 1} \\ \boldsymbol{\tau}_a \end{bmatrix} + \begin{bmatrix} \mathbf{J}_{c,u}^\top(\mathbf{q}) \\ \mathbf{J}_{c,a}^\top(\mathbf{q}) \end{bmatrix} \boldsymbol{\lambda}$$</div>
+<p>请特别凝视上面矩阵方程的<strong>第一行（6 维浮动基座欠驱动动力学约束）</strong>：</p>
+<div class="math-display" data-tex="\mathbf{M}_{uu}(\mathbf{q})\ddot{\mathbf{q}}_u + \mathbf{M}_{ua}(\mathbf{q})\ddot{\mathbf{q}}_a + \mathbf{h}_u(\mathbf{q}, \dot{\mathbf{q}}) = \mathbf{J}_{c,u}^\top(\mathbf{q})\boldsymbol{\lambda}">$$\mathbf{M}_{uu}(\mathbf{q})\ddot{\mathbf{q}}_u + \mathbf{M}_{ua}(\mathbf{q})\ddot{\mathbf{q}}_a + \mathbf{h}_u(\mathbf{q}, \dot{\mathbf{q}}) = \mathbf{J}_{c,u}^\top(\mathbf{q})\boldsymbol{\lambda}$$</div>
+<p>这里右端控制力矩项恒为 <strong><span class="math-inline" data-tex="\mathbf{0}_{6\times 1}">$\mathbf{0}_{6\times 1}$</span></strong>！机器人改变自身总质心动量与总角动量的<strong>唯一物理支点</strong>，是足底（或手掌）踩在环境表面产生的地面接触反作用力 <span class="math-inline" data-tex="\boldsymbol{\lambda}">$\boldsymbol{\lambda}$</span>！而真实地面接触力受到两条铁律的死死钳制：</p>
+<ol>
+<li><strong>单边法向不穿透与不可拉拽互补条件</strong>：间隙 <span class="math-inline" data-tex="\phi(\mathbf{q}) \ge 0">$\phi(\mathbf{q}) \ge 0$</span>，法向支撑力 <span class="math-inline" data-tex="\lambda_n \ge 0">$\lambda_n \ge 0$</span>，且 <span class="math-inline" data-tex="\phi(\mathbf{q}) \cdot \lambda_n = 0">$\phi(\mathbf{q}) \cdot \lambda_n = 0$</span>（地面只能往上顶脚掌，绝不能像吸盘一样往下吸住翘起的脚后跟！）；</li>
+<li><strong>库仑摩擦锥约束</strong>：切向摩擦力不得超过最大静摩擦 <span class="math-inline" data-tex="\|\boldsymbol{\lambda}_t\|_2 \le \mu \lambda_n">$\|\boldsymbol{\lambda}_t\|_2 \le \mu \lambda_n$</span>。</li>
+</ol>
+<p>纯数据驱动的扩散去噪网络在统计拟合误差下，不可避免地会产生三类微小的“反物理瑕疵”：</p>
+<ul>
+<li><strong>足底打滑与穿模（Foot Skating & Penetration）</strong>：支撑腿触地期间（<span class="math-inline" data-tex="c_{t,L}=1">$c_{t,L}=1$</span>），生成的关节角经正运动学算出的脚掌位置仍在地面上水平滑移 <span class="math-inline" data-tex="2\sim 5\text{ cm}">$2\sim 5\text{ cm}$</span>，或陷入地下 <span class="math-inline" data-tex="1\text{ cm}">$1\text{ cm}$</span>（真机一踩下去瞬间引发剧烈碰撞弹飞！）；</li>
+<li><strong>零力矩点（ZMP）越界</strong>：生成的全身质心加速度需要的等效地面支撑中心跑出了双脚支撑多边形（Support Polygon）之外，导致整台机器人绕脚尖倾覆；</li>
+<li><strong>自碰撞（Self-Collision）</strong>：高速交叉迈步或双手合拢时，左右小腿护甲或前臂发生几何穿透。</li>
+</ul>
+<h3 id="15-3-3-物理引导扩散-physics-guided-diffusion-让牛顿力学导航反向去噪">15.3.3 物理引导扩散（Physics-Guided Diffusion）：让牛顿力学导航反向去噪</h3>
+<p>如何在不破坏扩散模型丰富运动多样性的前提下，强迫生成的轨迹遵守上述刚体接触力学定律？这里，我们在<strong>第9章（分类器引导 Classifier Guidance）</strong>学到的贝叶斯分数修正理论展现出了令人赞叹的跨界威力！</p>
+<p>假设我们希望采样的轨迹除了满足运动先验 <span class="math-inline" data-tex="p(\mathbf{X}^0 \mid \mathbf{c})">$p(\mathbf{X}^0 \mid \mathbf{c})$</span> 外，还满足物理可行性似然 <span class="math-inline" data-tex="p(\text{phys}=1 \mid \mathbf{X}^0) \propto \exp\big(-\eta J_{\text{phys}}(\mathbf{X}^0)\big)">$p(\text{phys}=1 \mid \mathbf{X}^0) \propto \exp\big(-\eta J_{\text{phys}}(\mathbf{X}^0)\big)$</span>，其中 <span class="math-inline" data-tex="J_{\text{phys}}(\mathbf{X}^0) \ge 0">$J_{\text{phys}}(\mathbf{X}^0) \ge 0$</span> 是可微分的物理违背惩罚泛函。根据贝叶斯法则，带噪时刻 <span class="math-inline" data-tex="k">$k$</span> 的条件后验分数为：</p>
+<div class="math-display" data-tex="\nabla_{\mathbf{X}^k} \log p_k(\mathbf{X}^k \mid \mathbf{c}, \text{phys}=1) = \nabla_{\mathbf{X}^k} \log p_k(\mathbf{X}^k \mid \mathbf{c}) + \nabla_{\mathbf{X}^k} \log p_k(\text{phys}=1 \mid \mathbf{X}^k)">$$\nabla_{\mathbf{X}^k} \log p_k(\mathbf{X}^k \mid \mathbf{c}, \text{phys}=1) = \nabla_{\mathbf{X}^k} \log p_k(\mathbf{X}^k \mid \mathbf{c}) + \nabla_{\mathbf{X}^k} \log p_k(\text{phys}=1 \mid \mathbf{X}^k)$$</div>
+<p>但在中间高噪声步 <span class="math-inline" data-tex="\mathbf{X}^k">$\mathbf{X}^k$</span> 上直接计算正运动学和动力学导数是荒谬的——因为高斯白噪声会让两帧之间的有限差分加速度 <span class="math-inline" data-tex="\ddot{\mathbf{q}}">$\ddot{\mathbf{q}}$</span> 放大上千倍！<strong>点睛之笔在于利用 Tweedie 公式（第4章）先从当前带噪状态一步投影估计出干净轨迹期望 <span class="math-inline" data-tex="\hat{\mathbf{X}}^0(\mathbf{X}^k)">$\hat{\mathbf{X}}^0(\mathbf{X}^k)$</span></strong>（对于流匹配则是 <span class="math-inline" data-tex="\hat{\mathbf{X}}^1(\mathbf{X}^\tau) = \mathbf{X}^\tau + (1-\tau)\mathbf{v}_\theta(\mathbf{X}^\tau, \tau, \mathbf{c})">$\hat{\mathbf{X}}^1(\mathbf{X}^\tau) = \mathbf{X}^\tau + (1-\tau)\mathbf{v}_\theta(\mathbf{X}^\tau, \tau, \mathbf{c})$</span>），然后在干净轨迹估计上评估物理惩罚并通过链式法则传回梯度（类似 DPS — Diffusion Posterior Sampling）：</p>
+<div class="math-display" data-tex="\hat{\mathbf{X}}^0(\mathbf{X}^k) = \frac{1}{\sqrt{\bar{\alpha}_k}}\Big(\mathbf{X}^k - \sqrt{1 - \bar{\alpha}_k}\,\boldsymbol{\epsilon}_\theta(\mathbf{X}^k, k, \mathbf{c})\Big)">$$\hat{\mathbf{X}}^0(\mathbf{X}^k) = \frac{1}{\sqrt{\bar{\alpha}_k}}\Big(\mathbf{X}^k - \sqrt{1 - \bar{\alpha}_k}\,\boldsymbol{\epsilon}_\theta(\mathbf{X}^k, k, \mathbf{c})\Big)$$</div>
+<div class="math-display" data-tex="\tilde{\boldsymbol{\epsilon}}_\theta(\mathbf{X}^k, k, \mathbf{c}) = \boldsymbol{\epsilon}_\theta(\mathbf{X}^k, k, \mathbf{c}) + w_{\text{phys}}\sqrt{1 - \bar{\alpha}_k}\,\nabla_{\mathbf{X}^k} J_{\text{phys}}\Big(\hat{\mathbf{X}}^0(\mathbf{X}^k)\Big)">$$\tilde{\boldsymbol{\epsilon}}_\theta(\mathbf{X}^k, k, \mathbf{c}) = \boldsymbol{\epsilon}_\theta(\mathbf{X}^k, k, \mathbf{c}) + w_{\text{phys}}\sqrt{1 - \bar{\alpha}_k}\,\nabla_{\mathbf{X}^k} J_{\text{phys}}\Big(\hat{\mathbf{X}}^0(\mathbf{X}^k)\Big)$$</div>
+<p>在人形机器人全身轨迹生成中，<span class="math-inline" data-tex="J_{\text{phys}}(\hat{\mathbf{X}})">$J_{\text{phys}}(\hat{\mathbf{X}})$</span> 通常由四项高度可微分的物理几何算子组成：</p>
+<div class="math-display" data-tex="J_{\text{phys}}(\hat{\mathbf{X}}) = \lambda_{\text{skate}} J_{\text{skate}} + \lambda_{\text{ground}} J_{\text{ground}} + \lambda_{\text{ZMP}} J_{\text{ZMP}} + \lambda_{\text{coll}} J_{\text{coll}}">$$J_{\text{phys}}(\hat{\mathbf{X}}) = \lambda_{\text{skate}} J_{\text{skate}} + \lambda_{\text{ground}} J_{\text{ground}} + \lambda_{\text{ZMP}} J_{\text{ZMP}} + \lambda_{\text{coll}} J_{\text{coll}}$$</div>
+<ol>
+<li><strong>支撑足零滑移约束 <span class="math-inline" data-tex="J_{\text{skate}}">$J_{\text{skate}}$</span></strong>：当预测接触概率 <span class="math-inline" data-tex="\hat{c}_{t,f} &gt; 0.5">$\hat{c}_{t,f} &gt; 0.5$</span>（脚掌踩实地面，<span class="math-inline" data-tex="f \in \{L, R\}">$f \in \{L, R\}$</span>）时，通过可微正运动学 <span class="math-inline" data-tex="\text{FK}_f(\hat{\mathbf{q}}_t)">$\text{FK}_f(\hat{\mathbf{q}}_t)$</span> 算出足底三维坐标 <span class="math-inline" data-tex="\mathbf{p}_{t,f}">$\mathbf{p}_{t,f}$</span>，惩罚其水平帧间位移：</li>
+</ol>
+<div class="math-display" data-tex="J_{\text{skate}} = \sum_{t=1}^{L-1} \sum_{f \in \{L,R\}} \sigma(\hat{c}_{t,f}) \, \big\| \mathbf{p}_{t+1,f}^{(xy)} - \mathbf{p}_{t,f}^{(xy)} \big\|_2^2">$$J_{\text{skate}} = \sum_{t=1}^{L-1} \sum_{f \in \{L,R\}} \sigma(\hat{c}_{t,f}) \, \big\| \mathbf{p}_{t+1,f}^{(xy)} - \mathbf{p}_{t,f}^{(xy)} \big\|_2^2$$</div>
+<ol>
+<li><strong>地面高度贴合与防穿模约束 <span class="math-inline" data-tex="J_{\text{ground}}">$J_{\text{ground}}$</span></strong>：惩罚支撑足偏离地形高度 <span class="math-inline" data-tex="h_{\text{terrain}}(x,y)">$h_{\text{terrain}}(x,y)$</span> 以及摆动足低于地面的穿透：</li>
+</ol>
+<div class="math-display" data-tex="J_{\text{ground}} = \sum_{t,f} \left[ \sigma(\hat{c}_{t,f})\big(p_{t,f}^{(z)} - h_{\text{terrain}}\big)^2 + \big(1-\sigma(\hat{c}_{t,f})\big)\,\text{ReLU}\big(h_{\text{terrain}} + \delta_{\text{clear}} - p_{t,f}^{(z)}\big)^2 \right]">$$J_{\text{ground}} = \sum_{t,f} \left[ \sigma(\hat{c}_{t,f})\big(p_{t,f}^{(z)} - h_{\text{terrain}}\big)^2 + \big(1-\sigma(\hat{c}_{t,f})\big)\,\text{ReLU}\big(h_{\text{terrain}} + \delta_{\text{clear}} - p_{t,f}^{(z)}\big)^2 \right]$$</div>
+<ol>
+<li><strong>动态平衡 ZMP / 捕获点（Capture Point）可行性惩罚 <span class="math-inline" data-tex="J_{\text{ZMP}}">$J_{\text{ZMP}}$</span></strong>：根据生成的质心轨迹 <span class="math-inline" data-tex="\mathbf{p}_{\text{CoM}}(t)">$\mathbf{p}_{\text{CoM}}(t)$</span> 计算瞬时零力矩点 <span class="math-inline" data-tex="\mathbf{p}_{\text{ZMP}} = \mathbf{p}_{\text{CoM}}^{(xy)} - \frac{z_{\text{CoM}}}{g + \ddot{z}_{\text{CoM}}}\ddot{\mathbf{p}}_{\text{CoM}}^{(xy)}">$\mathbf{p}_{\text{ZMP}} = \mathbf{p}_{\text{CoM}}^{(xy)} - \frac{z_{\text{CoM}}}{g + \ddot{z}_{\text{CoM}}}\ddot{\mathbf{p}}_{\text{CoM}}^{(xy)}$</span>，惩罚 <span class="math-inline" data-tex="\mathbf{p}_{\text{ZMP}}">$\mathbf{p}_{\text{ZMP}}$</span> 到当前触地脚掌凸包支撑域 <span class="math-inline" data-tex="\mathcal{S}_t">$\mathcal{S}_t$</span> 的有符号距离 <span class="math-inline" data-tex="\text{dist}^2(\mathbf{p}_{\text{ZMP}}, \mathcal{S}_t)">$\text{dist}^2(\mathbf{p}_{\text{ZMP}}, \mathcal{S}_t)$</span>！</li>
+<li><strong>连杆胶囊体自碰撞屏障 <span class="math-inline" data-tex="J_{\text{coll}}">$J_{\text{coll}}$</span></strong>：对左右小腿、大腿与双臂近似胶囊体对 <span class="math-inline" data-tex="(i, j)">$(i, j)$</span>，当最短距离 <span class="math-inline" data-tex="d_{ij}(\hat{\mathbf{q}}_t) &lt; d_{\text{safe}}">$d_{ij}(\hat{\mathbf{q}}_t) &lt; d_{\text{safe}}$</span> 时施加平滑二次排斥势。</li>
+</ol>
+<p>更进一步，诸如 <strong>PhysDiff（Yuan et al.）</strong> 更提出了一种极富巧思的混合方案：<strong>在反向扩散的最后若干关键去噪步（例如 <span class="math-inline" data-tex="k \in \{15, 10, 5, 1\}">$k \in \{15, 10, 5, 1\}$</span>），直接把 <span class="math-inline" data-tex="\hat{\mathbf{X}}^0">$\hat{\mathbf{X}}^0$</span> 送进物理仿真器（如 Isaac Gym / MuJoCo）由预训练跟踪控制器前向跑一遍物理步，将仿真器校正后的100%物理自洽轨迹 <span class="math-inline" data-tex="\mathbf{X}_{\text{sim}}^0">$\mathbf{X}_{\text{sim}}^0$</span> 重新加噪投影回第 <span class="math-inline" data-tex="k-1">$k-1$</span> 步继续去噪！</strong> 物理仿真器直接充当了扩散流形上的“硬投影算子”，彻底根除了浮空与穿模！</p>
+<pre><code class="language-python">import torch
+
+def humanoid_physics_guided_flow_sample(
+    flow_model,
+    obs_cond: torch.Tensor,
+    fk_feet_fn,           # 可微正运动学: q -&gt; (p_left_foot, p_right_foot, p_com)
+    steps: int = 10,
+    guidance_scale: float = 0.25,
+) -&gt; torch.Tensor:
+    &quot;&quot;&quot;
+    结合第6章流匹配与第9章后验梯度引导的人形物理自洽采样器
+    状态序列维度假定: [..., :-2] 为全身广义坐标 q, [..., -2:] 为左右脚触地 logits
+    &quot;&quot;&quot;
+    B, H, D = obs_cond.shape[0], flow_model.horizon, flow_model.action_dim
+    x_tau = torch.randn(B, H, D, device=obs_cond.device)
+    dtau = 1.0 / steps
+
+    for i in range(steps):
+        tau_val = (i + 0.5) * dtau
+        tau = torch.full((B, 1), tau_val, device=obs_cond.device)
+
+        # 开启局部自动求导以计算对当前状态 x_tau 的物理引导梯度
+        x_in = x_tau.detach().requires_grad_(True)
+        v_pred = flow_model(x_in, tau, obs_cond)
+
+        # 1. 流匹配版 Tweedie 一步终点投影: 由当前切线外推干净全身轨迹 x_1_hat
+        x1_hat = x_in + (1.0 - tau_val) * v_pred
+        q_hat = x1_hat[:, :, :-2]
+        contact_prob = torch.sigmoid(x1_hat[:, :, -2:])  # (B, H, 2)
+
+        # 2. 通过可微正运动学计算双足位置与全身质心 (B, H, 3)
+        p_left, p_right, p_com = fk_feet_fn(q_hat)
+
+        # (a) 支撑足零滑移惩罚: 触地时水平速度必须为 0
+        slip_L = ((p_left[:, 1:, :2] - p_left[:, :-1, :2]) ** 2).sum(-1) * contact_prob[:, :-1, 0]
+        slip_R = ((p_right[:, 1:, :2] - p_right[:, :-1, :2]) ** 2).sum(-1) * contact_prob[:, :-1, 1]
+        loss_skate = slip_L.mean() + slip_R.mean()
+
+        # (b) 地面防穿透与支撑贴地惩罚 (设平坦地面 z = 0)
+        pen_L = contact_prob[:, :, 0] * (p_left[:, :, 2] ** 2) + torch.relu(-p_left[:, :, 2]) ** 2
+        pen_R = contact_prob[:, :, 1] * (p_right[:, :, 2] ** 2) + torch.relu(-p_right[:, :, 2]) ** 2
+        loss_ground = pen_L.mean() + pen_R.mean()
+
+        # (c) 简化 ZMP 动态平衡引导: 二阶中心差分求质心水平加速度并约束在支撑中心附近
+        dt_ctrl = 0.02
+        acc_com_xy = (p_com[:, 2:, :2] - 2 * p_com[:, 1:-1, :2] + p_com[:, :-2, :2]) / (dt_ctrl ** 2)
+        zmp_xy = p_com[:, 1:-1, :2] - (0.88 / 9.81) * acc_com_xy
+        w_sum = contact_prob[:, 1:-1, 0:1] + contact_prob[:, 1:-1, 1:2] + 1e-4
+        support_center = (
+            contact_prob[:, 1:-1, 0:1] * p_left[:, 1:-1, :2]
+            + contact_prob[:, 1:-1, 1:2] * p_right[:, 1:-1, :2]
+        ) / w_sum
+        loss_zmp = ((zmp_xy - support_center) ** 2).sum(-1).mean()
+
+        total_phys_cost = 10.0 * loss_skate + 15.0 * loss_ground + 2.0 * loss_zmp
+        grad_phys = torch.autograd.grad(total_phys_cost, x_in)[0]
+
+        # 3. 沿负物理违背梯度修正流速度场 (越接近终点 tau-&gt;1 引导权重平滑衰减防止过冲)
+        v_guided = (v_pred - guidance_scale * (1.0 - tau_val) * grad_phys).detach()
+        x_tau = x_in.detach() + dtau * v_guided
+
+    return x_tau
+</code></pre>
+<h3 id="15-3-4-直接生成低层多步态控制律-diffuseloco-范式">15.3.4 直接生成低层多步态控制律：DiffuseLoco 范式</h3>
+<p>除了在上层生成运动学参考轨迹再交给跟踪器执行外，以 <strong>DiffuseLoco（Huang et al., CoRL 2024）</strong> 为代表的一批突破性工作证明：<strong>扩散与流模型甚至可以直接作为足式与人形机器人的底层实时运动控制器（Direct Low-Level Motor Policy）！</strong></p>
+<p>在传统强化学习或最优控制中，行进走（Walk）、小跑（Trot）、双足跳跃（Pronk/Jump）、急停转身或跌倒起立通常需要分别设计复杂的奖励函数训练多个彼此割裂的专家策略（Specialist Policies），一旦在奔跑中切换技能极易在衔接处炸机。DiffuseLoco 的核心做法是：</p>
+<ol>
+<li><strong>离线多源技能收集</strong>：把不同步态的强化学习策略、模型预测控制（MPC）轨迹优化器以及动捕模仿控制器产生的海量“本体状态历史 <span class="math-inline" data-tex="\to">$\to$</span> 关节 PD 目标块”全部混入同一个大规模离线多技能池 <span class="math-inline" data-tex="\mathcal{D}_{\text{multi}}">$\mathcal{D}_{\text{multi}}$</span>；</li>
+<li><strong>统一条件扩散/流蒸馏</strong>：训练单个条件生成式策略 <span class="math-inline" data-tex="p_\theta(\mathbf{A}_t \mid \mathbf{O}_t, \mathbf{v}_{\text{cmd}})">$p_\theta(\mathbf{A}_t \mid \mathbf{O}_t, \mathbf{v}_{\text{cmd}})$</span> 同时吸收所有步态的联合分布；</li>
+<li><strong>涌现的自然步态过渡（Emergent Gait Transitions）</strong>：当人类操作员将速度摇杆从 <span class="math-inline" data-tex="0.5\text{ m/s}">$0.5\text{ m/s}$</span> 推向 <span class="math-inline" data-tex="2.5\text{ m/s}">$2.5\text{ m/s}$</span> 时，无需任何手写状态机切换规则，条件速度场在连续指令空间中的平滑形变会自动让人形/足式机器人从慢走自然过渡为跨步奔跑，并在遭遇意外绊脚时自动涌现出跨技能的混合恢复步态！</li>
+</ol>
+<details class="study-details"><summary><strong>练习 15.3：深入理解 Tweedie 投影在物理引导扩散中的数学必要性</strong></summary><div class="details-body">
+<p>在 15.3.3 节物理引导代码中，我们没有直接把中间态 <span class="math-inline" data-tex="\mathbf{X}^\tau">$\mathbf{X}^\tau$</span> 送入正运动学和二阶差分加速度公式计算 <span class="math-inline" data-tex="J_{\text{phys}}(\mathbf{X}^\tau)">$J_{\text{phys}}(\mathbf{X}^\tau)$</span>，而是先计算了终点一步外推 <span class="math-inline" data-tex="\hat{\mathbf{X}}^1(\mathbf{X}^\tau) = \mathbf{X}^\tau + (1-\tau)\mathbf{v}_\theta(\mathbf{X}^\tau, \tau, \mathbf{c})">$\hat{\mathbf{X}}^1(\mathbf{X}^\tau) = \mathbf{X}^\tau + (1-\tau)\mathbf{v}_\theta(\mathbf{X}^\tau, \tau, \mathbf{c})$</span>，再求 <span class="math-inline" data-tex="\nabla_{\mathbf{X}^\tau} J_{\text{phys}}(\hat{\mathbf{X}}^1)">$\nabla_{\mathbf{X}^\tau} J_{\text{phys}}(\hat{\mathbf{X}}^1)$</span>。请回答：</p>
+<ol>
+  <li>若直接对 <span class="math-inline" data-tex="\tau = 0.2">$\tau = 0.2$</span> 处的带噪轨迹 <span class="math-inline" data-tex="\mathbf{X}^\tau = 0.8\mathbf{X}^0 + 0.2\mathbf{X}^1">$\mathbf{X}^\tau = 0.8\mathbf{X}^0 + 0.2\mathbf{X}^1$</span> 求二阶时间差分加速度 <span class="math-inline" data-tex="\ddot{\mathbf{p}}_t = (\mathbf{p}_{t+1} - 2\mathbf{p}_t + \mathbf{p}_{t-1}) / \Delta t^2">$\ddot{\mathbf{p}}_t = (\mathbf{p}_{t+1} - 2\mathbf{p}_t + \mathbf{p}_{t-1}) / \Delta t^2$</span>（设 <span class="math-inline" data-tex="\Delta t = 0.02\text{ s}">$\Delta t = 0.02\text{ s}$</span>），白噪声项的方差会被放大多少倍？这会对 ZMP 引导梯度造成什么后果？</li>
+  <li>在计算 <span class="math-inline" data-tex="\nabla_{\mathbf{X}^\tau} J_{\text{phys}}\big(\hat{\mathbf{X}}^1(\mathbf{X}^\tau)\big)">$\nabla_{\mathbf{X}^\tau} J_{\text{phys}}\big(\hat{\mathbf{X}}^1(\mathbf{X}^\tau)\big)$</span> 时，链式法则展开式是什么？如果为了节省显存将雅可比矩阵 <span class="math-inline" data-tex="\frac{\partial \mathbf{v}_\theta}{\partial \mathbf{X}^\tau}">$\frac{\partial \mathbf{v}_\theta}{\partial \mathbf{X}^\tau}$</span> 近似忽略（Stop-Gradient on <span class="math-inline" data-tex="\mathbf{v}_\theta">$\mathbf{v}_\theta$</span>），物理引导在何种条件下依然能指向正确的降损方向？</li>
+</ol>
+<p><strong>参考解析</strong>：</p>
+<ol>
+  <li>对独立同分布标准高斯噪声序列 <span class="math-inline" data-tex="z_t \sim \mathcal{N}(0, \sigma^2)">$z_t \sim \mathcal{N}(0, \sigma^2)$</span>（此处 <span class="math-inline" data-tex="\sigma = 0.8">$\sigma = 0.8$</span>），二阶差分 <span class="math-inline" data-tex="z_{t+1} - 2z_t + z_{t-1}">$z_{t+1} - 2z_t + z_{t-1}$</span> 的方差为 <span class="math-inline" data-tex="(1^2 + (-2)^2 + 1^2)\sigma^2 = 6\sigma^2">$(1^2 + (-2)^2 + 1^2)\sigma^2 = 6\sigma^2$</span>；再除以 <span class="math-inline" data-tex="\Delta t^2 = 4\times 10^{-4}">$\Delta t^2 = 4\times 10^{-4}$</span> 后，加速度噪声标准差高达 <span class="math-inline" data-tex="\frac{\sqrt{6}\times 0.8}{0.0004} \approx 4899\text{ m/s}^2">$\frac{\sqrt{6}\times 0.8}{0.0004} \approx 4899\text{ m/s}^2$</span>（是重力加速度的 500 倍）！直接对其求导得到的几乎 100% 是用来抹平高频白噪声的高频振荡伪梯度，会彻底摧毁正常的去噪轨迹结构。</li>
+  <li>精确链式法则为 <span class="math-inline" data-tex="\nabla_{\mathbf{X}^\tau} J_{\text{phys}}(\hat{\mathbf{X}}^1) = \left(\mathbf{I} + (1-\tau)\frac{\partial \mathbf{v}_\theta}{\partial \mathbf{X}^\tau}\right)^\top \nabla_{\hat{\mathbf{X}}^1} J_{\text{phys}}(\hat{\mathbf{X}}^1)">$\nabla_{\mathbf{X}^\tau} J_{\text{phys}}(\hat{\mathbf{X}}^1) = \left(\mathbf{I} + (1-\tau)\frac{\partial \mathbf{v}_\theta}{\partial \mathbf{X}^\tau}\right)^\top \nabla_{\hat{\mathbf{X}}^1} J_{\text{phys}}(\hat{\mathbf{X}}^1)$</span>。当 <span class="math-inline" data-tex="\tau \to 1">$\tau \to 1$</span>（去噪中后期，<span class="math-inline" data-tex="(1-\tau)">$(1-\tau)$</span> 较小）时，矩阵 <span class="math-inline" data-tex="\mathbf{I} + (1-\tau)\frac{\partial \mathbf{v}_\theta}{\partial \mathbf{X}^\tau}">$\mathbf{I} + (1-\tau)\frac{\partial \mathbf{v}_\theta}{\partial \mathbf{X}^\tau}$</span> 近似对称正定，此时即便对 <span class="math-inline" data-tex="\mathbf{v}_\theta">$\mathbf{v}_\theta$</span> 停止梯度回传（免除网络二阶反向传播开销，速度提升一倍！），近似梯度 <span class="math-inline" data-tex="\nabla_{\hat{\mathbf{X}}^1} J_{\text{phys}}(\hat{\mathbf{X}}^1)">$\nabla_{\hat{\mathbf{X}}^1} J_{\text{phys}}(\hat{\mathbf{X}}^1)$</span> 与真实梯度的内积依然严格为正，是极具实用价值的实时机载加速技巧。</li>
+</ol>
+</div></details>
+<hr/>
+<h2 id="15-4-快慢多频分层与-vla-流匹配架构-人形全身移动操作-2">15.4 快慢多频分层与 VLA 流匹配架构：人形全身移动操作</h2>
+<h3 id="15-4-1-三级频率金字塔-让人形机器人-既听懂人话-又站稳脚跟">15.4.1 三级频率金字塔：让人形机器人“既听懂人话，又站稳脚跟”</h3>
+<p>当人形机器人走出实验室空地，进入真实家庭或工厂执行<strong>全身移动操作（Whole-Body Loco-Manipulation）</strong>——例如<em>“走到货架前，蹲下身用双手抱起底层 8 公斤重的零件箱，转身放到推车上”</em>——单一层级的模型便捉襟见肘了：</p>
+<ul>
+<li>理解自然语言指令、识别杂乱场景中的“底层零件箱”需要数十亿参数的<strong>视觉语言大模型（VLM）</strong>，其单次视觉编码与注意力推理耗时约 <span class="math-inline" data-tex="80 \sim 150\text{ ms}">$80 \sim 150\text{ ms}$</span>（仅能运行在 <span class="math-inline" data-tex="5 \sim 10\text{ Hz}">$5 \sim 10\text{ Hz}$</span>）；</li>
+<li>双臂与手指对准箱子边缘、协调弯腰下蹲的连续轨迹生成需要<strong>条件流匹配模型</strong>，运行在 <span class="math-inline" data-tex="50 \sim 100\text{ Hz}">$50 \sim 100\text{ Hz}$</span>；</li>
+<li>而抱起 8 公斤重箱子瞬间质心前移引发的脚踝与髋部抗倾覆力矩补偿，以及足底踩到地面异物的柔顺平衡反射，必须在 <strong><span class="math-inline" data-tex="500 \sim 1000\text{ Hz}">$500 \sim 1000\text{ Hz}$</span>（每 <span class="math-inline" data-tex="1 \sim 2\text{ ms}">$1 \sim 2\text{ ms}$</span>）</strong> 下实时闭环！</li>
+</ul>
+<p>为解决跨越三个数量级的带宽鸿沟，2025–2026 年最先进的通用人形具身系统（如 Figure <strong>Helix</strong>、NVIDIA <strong>GR00T N1</strong>、Physical Intelligence <strong><span class="math-inline" data-tex="\pi_0 / \pi_{0.5}">$\pi_0 / \pi_{0.5}$</span></strong> 耦合全身控制器架构）收敛到了高度一致的<strong>仿生快慢三级分层架构（System 2 / System 1 / System 0）</strong>：</p>
+<pre><code class="language-plaintext">┌────────────────────────────────────────────────────────────────────────────┐
+│ System 2: 多模态语义与常识大脑 (5 ~ 10 Hz | 2B~7B 预训练 VLM 主干)          │
+│ 输入: 头部/腕部多视角 RGB 图像 + 自然语言任务指令                           │
+│ 输出: 异步刷新的深层视觉-语言语义键值缓存 (Latent Semantic KV-Cache)        │
+└────────────────────────────────────┬───────────────────────────────────────┘
+                                     │ 异步零阻塞共享 KV-Cache (无需手工定义坐标接口!)
+                                     ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ System 1: 条件流匹配全身协调动作专家 (50 ~ 100 Hz | 100M~300M Flow DiT)     │
+│ 输入: 高频本体关节状态 + 接触力矩反馈 + 高斯源噪声轨迹 A^0 ~ N(0, I)         │
+│ 机制: 4~8 步欧拉 ODE (或 1~2 步 Shortcut 蒸馏) 读取语义 KV-Cache 生成动作块 │
+│ 输出: 上半身双臂+灵巧手关节轨迹 q_upper^d + 下半身躯干速度/高度/俯仰姿态指令 │
+└────────────────────────────────────┬───────────────────────────────────────┘
+                                     │ 50~100 Hz 全身运动参考指令流
+                                     ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ System 0: 全身物理运动小脑与电机阻抗环 (500 ~ 1000 Hz | Sim-to-Real RL/WBC) │
+│ 输入: 1000 Hz IMU 角速度/重力投影 + 全身关节编码器 (q, dq) + System 1 指令   │
+│ 机制: 万级并行仿真训练的鲁棒全身 RL 小脑实时分配双腿支撑力矩以抵消上肢负载扰动 │
+│       底层驱动器执行柔顺阻抗律: τ = K_p(q_d - q) + K_d(dq_d - dq) + τ_ff     │
+└────────────────────────────────────────────────────────────────────────────┘
+</code></pre>
+<h3 id="15-4-2-双塔-kv-cache-共享机制-math_315-与-helix-的高速连续控制秘诀">15.4.2 双塔 KV-Cache 共享机制：<span class="math-inline" data-tex="\pi_0">$\pi_0$</span> 与 Helix 的高速连续控制秘诀</h3>
+<p>早期视觉-语言-动作模型（VLA，如 RT-2 和 OpenVLA）试图把机器人连续动作的每一维均匀量化成 256 个离散整数词元（Action Tokens），让 7B 参数的 VLM 像写文章一样自回归地一个词元接一个词元吐出动作。对于一台 30 自由度人形机器人，若预测未来 32 步动作块，需要串行自回归生成 <span class="math-inline" data-tex="30 \times 32 = 960">$30 \times 32 = 960$</span> 个 Token——推理一次耗时超过 <strong>15 秒</strong>，而且 256 级量化锯齿会导致电机剧烈高频抖振！</p>
+<p>以 <strong><span class="math-inline" data-tex="\pi_0">$\pi_0$</span>（Transfusion / Mixture-of-Transformers 变体）</strong> 为代表的新一代流匹配 VLA 用一项精妙绝伦的<strong>双塔分块因果注意力（Blockwise Causal Attention with KV-Cache Reuse）</strong>彻底破解了这一死结：</p>
+<ol>
+<li><strong>左塔（VLM 语义主干，如 3B 参数）</strong> 与 <strong>右塔（Flow Matching 动作专家，仅约 300M 窄宽度参数）</strong> 在每一层共享同一个自注意力空间，但各自拥有独立的前馈与投影权重（MoE 按模态硬路由）；</li>
+<li>注意力掩码被设计为<strong>三段分块因果结构</strong>：<br/>• <strong>区块 1（图像与文本指令 Token）</strong>：双向互注意力，<strong>完全看不到</strong>右侧的带噪动作块；<br/>• <strong>区块 2（机器人本体关节与力觉状态 Token）</strong>：单向关注区块 1；<br/>• <strong>区块 3（未来 <span class="math-inline" data-tex="H">$H$</span> 步带噪连续动作块 <span class="math-inline" data-tex="\mathbf{A}^\tau">$\mathbf{A}^\tau$</span>）</strong>：既可以双向互关注整个动作块实现时序平滑，又可以通过交叉注意力读取区块 1 和区块 2 的全部键值特征！</li>
+<li><strong>十倍推理加速奇迹</strong>：正是因为区块 1（最耗算力的几百个高清视觉 Patch 与语言 Token）完全不依赖带噪动作 <span class="math-inline" data-tex="\mathbf{A}^\tau">$\mathbf{A}^\tau$</span>，在每一次闭环采样周期中，<strong>3B 的庞大 VLM 主干只需在第 0 步前向运行 1 次并将每一层的 <span class="math-inline" data-tex="(\mathbf{K}_{VL}, \mathbf{V}_{VL})">$(\mathbf{K}_{VL}, \mathbf{V}_{VL})$</span> 存入显存缓存；随后的 <span class="math-inline" data-tex="6 \sim 10">$6 \sim 10$</span> 步流匹配欧拉 ODE 循环只需要在极轻量的 300M 动作专家上迭代运行！</strong> 更妙的是（如 Figure Helix 所示），VLM 甚至可以在后台线程以 <span class="math-inline" data-tex="7\text{ Hz}">$7\text{ Hz}$</span> 异步刷新语义潜变量，而前台的流匹配动作专家以 <span class="math-inline" data-tex="100 \sim 200\text{ Hz}">$100 \sim 200\text{ Hz}$</span> 丝滑读取最新一帧缓存，彻底将大模型语义延迟与躯体高频稳定控制解耦！</li>
+</ol>
+<table>
+  <thead>
+    <tr>
+      <th>VLA 动作生成架构</th>
+      <th>代表工作</th>
+      <th>30自由度×32步块表示</th>
+      <th>物理连续性</th>
+      <th>推理机制与机载帧率</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>离散分桶自回归词元</td>
+      <td>RT-2 / OpenVLA</td>
+      <td>960 个串行离散 Token</td>
+      <td>有 1/256 量化阶梯毛刺</td>
+      <td>960 次大模型自回归 (&lt; 0.5 Hz，不可用于人形全身)</td>
+    </tr>
+    <tr>
+      <td>频域余弦压缩词元</td>
+      <td><span class="math-inline" data-tex="\pi_0">$\pi_0$</span>-FAST</td>
+      <td>DCT + BPE 压缩为 ~40 个频域 Token</td>
+      <td>频域低通天然平滑</td>
+      <td>~40 次自回归 (~10–15 Hz，适合长程灵巧规划)</td>
+    </tr>
+    <tr>
+      <td><strong>VLM + 流匹配动作专家</strong></td>
+      <td><strong><span class="math-inline" data-tex="\pi_0">$\pi_0$</span> / GR00T / Helix</strong></td>
+      <td><strong>原生 <span class="math-inline" data-tex="\mathbb{R}^{32 \times 30}">$\mathbb{R}^{32 \times 30}$</span> 连续浮点张量</strong></td>
+      <td><strong>无限精度连续可微流</strong></td>
+      <td><strong>1 次 VLM 预填充 + 6 步轻量专家 ODE (50–100+ Hz)</strong></td>
+    </tr>
+  </tbody>
+</table>
+<h3 id="15-4-3-从-10-步到-1-步-自步长捷径流模型-shortcut-models-机载加速">15.4.3 从 10 步到 1 步：自步长捷径流模型（Shortcut Models）机载加速</h3>
+<p>如果要在人形机器人的嵌入式边缘算力上进一步把 System 1 流专家从 8 步压缩到 <strong>1～2 步（<span class="math-inline" data-tex="&lt; 2\text{ ms}">$&lt; 2\text{ ms}$</span>）</strong>，同时不想承受第14章传统两阶段渐进蒸馏（先训好教师模型，再另开训练管线蒸馏学生模型）的繁琐流程，该怎么做？</p>
+<p>2024–2025 年在机器人控制界迅速普及的 <strong>Shortcut Models（自步长捷径流模型，Frans et al.）</strong> 将<strong>第6章的条件流匹配</strong>与<strong>第14章的自一致性（Self-Consistency）</strong>合二为一，实现了<strong>单阶段端到端一步生成训练</strong>！</p>
+<p>其数学思想异常简洁优美：普通的流网络 <span class="math-inline" data-tex="\mathbf{v}_\theta(\mathbf{A}^\tau, \tau, \mathbf{c})">$\mathbf{v}_\theta(\mathbf{A}^\tau, \tau, \mathbf{c})$</span> 只知道<strong>瞬时无穷小切线速度</strong>（相当于步长 <span class="math-inline" data-tex="d \to 0">$d \to 0$</span>）；如果我们把<strong>期望跨越的积分步长 <span class="math-inline" data-tex="d \in \{1/128, 1/64, \dots, 1/2, 1\}">$d \in \{1/128, 1/64, \dots, 1/2, 1\}$</span></strong> 也作为条件输入给网络 <span class="math-inline" data-tex="\mathbf{s}_\theta(\mathbf{A}^\tau, \tau, d, \mathbf{c})">$\mathbf{s}_\theta(\mathbf{A}^\tau, \tau, d, \mathbf{c})$</span>，令其代表“从时刻 <span class="math-inline" data-tex="\tau">$\tau$</span> 一步跨到 <span class="math-inline" data-tex="\tau + d">$\tau + d$</span> 所需的平均弦割速度（Normalized Chord Velocity）”：</p>
+<ol>
+<li><strong>当步长最小时（<span class="math-inline" data-tex="d = d_{\min}">$d = d_{\min}$</span>，例如 <span class="math-inline" data-tex="1/128">$1/128$</span>）</strong>：弦割速度退化为瞬时切线速度，直接用标准条件流匹配损失监督：</li>
+</ol>
+<div class="math-display" data-tex="\mathcal{L}_{\text{flow}}(\theta) = \big\| \mathbf{s}_\theta(\mathbf{A}^\tau, \tau, d_{\min}, \mathbf{c}) - (\mathbf{A}^1 - \mathbf{A}^0) \big\|_2^2">$$\mathcal{L}_{\text{flow}}(\theta) = \big\| \mathbf{s}_\theta(\mathbf{A}^\tau, \tau, d_{\min}, \mathbf{c}) - (\mathbf{A}^1 - \mathbf{A}^0) \big\|_2^2$$</div>
+<ol>
+<li><strong>当步长较大时（<span class="math-inline" data-tex="d &gt; d_{\min}">$d &gt; d_{\min}$</span>）</strong>：走<strong>一大步 <span class="math-inline" data-tex="2d">$2d$</span></strong> 到达的位置，必须严格等于连续走<strong>两小步 <span class="math-inline" data-tex="d">$d$</span></strong> 到达的位置！即大步平均速度必须等于前后两小步平均速度的算术均值（几何自举 Bootstrap）：</li>
+</ol>
+<div class="math-display" data-tex="\mathbf{A}^{\tau + d}_{\text{mid}} = \mathbf{A}^\tau + d \cdot \mathbf{s}_{\text{sg}}(\mathbf{A}^\tau, \tau, d, \mathbf{c})">$$\mathbf{A}^{\tau + d}_{\text{mid}} = \mathbf{A}^\tau + d \cdot \mathbf{s}_{\text{sg}}(\mathbf{A}^\tau, \tau, d, \mathbf{c})$$</div>
+<div class="math-display" data-tex="\mathbf{s}_{\text{target}} = \frac{1}{2}\Big( \mathbf{s}_{\text{sg}}(\mathbf{A}^\tau, \tau, d, \mathbf{c}) + \mathbf{s}_{\text{sg}}(\mathbf{A}^{\tau + d}_{\text{mid}}, \tau + d, d, \mathbf{c}) \Big)">$$\mathbf{s}_{\text{target}} = \frac{1}{2}\Big( \mathbf{s}_{\text{sg}}(\mathbf{A}^\tau, \tau, d, \mathbf{c}) + \mathbf{s}_{\text{sg}}(\mathbf{A}^{\tau + d}_{\text{mid}}, \tau + d, d, \mathbf{c}) \Big)$$</div>
+<div class="math-display" data-tex="\mathcal{L}_{\text{shortcut}}(\theta) = \big\| \mathbf{s}_\theta(\mathbf{A}^\tau, \tau, 2d, \mathbf{c}) - \mathbf{s}_{\text{target}} \big\|_2^2">$$\mathcal{L}_{\text{shortcut}}(\theta) = \big\| \mathbf{s}_\theta(\mathbf{A}^\tau, \tau, 2d, \mathbf{c}) - \mathbf{s}_{\text{target}} \big\|_2^2$$</div>
+<p>（其中 <span class="math-inline" data-tex="\text{sg}">$\text{sg}$</span> 表示 Stop-Gradient 或 EMA 目标网络）。</p>
+<p>在同一个 Mini-batch 中，对 <span class="math-inline" data-tex="75\%">$75\%$</span> 的样本算标准流匹配损失 <span class="math-inline" data-tex="\mathcal{L}_{\text{flow}}">$\mathcal{L}_{\text{flow}}$</span>，对 <span class="math-inline" data-tex="25\%">$25\%$</span> 的样本算倍增步长自一致性损失 <span class="math-inline" data-tex="\mathcal{L}_{\text{shortcut}}">$\mathcal{L}_{\text{shortcut}}$</span>！训练完成后，在人形机器人上既可以令 <span class="math-inline" data-tex="d = 1.0">$d = 1.0$</span> 实现 <strong><span class="math-inline" data-tex="1\text{ NFE}">$1\text{ NFE}$</span> 一步极速反射控制</strong>：</p>
+<div class="math-display" data-tex="\hat{\mathbf{A}}^1 = \mathbf{A}^0 + 1.0 \cdot \mathbf{s}_\theta(\mathbf{A}^0, \tau=0, d=1.0, \mathbf{c})">$$\hat{\mathbf{A}}^1 = \mathbf{A}^0 + 1.0 \cdot \mathbf{s}_\theta(\mathbf{A}^0, \tau=0, d=1.0, \mathbf{c})$$</div>
+<p>又可以在精细穿针或插接任务时随时切回 <span class="math-inline" data-tex="d = 0.25">$d = 0.25$</span>（4 步细化），在单套权重内实现了推理速度与灵巧精度的动态无损切换！</p>
+<pre><code class="language-python">import torch
+import torch.nn.functional as F
+
+def compute_shortcut_flow_loss(
+    shortcut_net,         # 网络签名: s_theta(a_tau, tau, step_size_d, cond)
+    ema_net,              # EMA 目标网络 (无梯度，提供稳定的两小步自举教师信号)
+    obs_cond: torch.Tensor,
+    a1_clean: torch.Tensor,
+    flow_batch_ratio: float = 0.75,
+) -&gt; torch.Tensor:
+    &quot;&quot;&quot;
+    单阶段自步长捷径流 (Shortcut Flow Model) 联合损失:
+      75% 样本拟合基础条件流切线 + 25% 样本通过二叉树倍增步长自举拉直 1~2 步弦割!
+    &quot;&quot;&quot;
+    B = a1_clean.shape[0]
+    device = a1_clean.device
+    n_flow = int(B * flow_batch_ratio)
+    n_sc = B - n_flow
+
+    # --- 分支 1: 基础无穷小流匹配监督 (d -&gt; 0) ---
+    obs_f, a1_f = obs_cond[:n_flow], a1_clean[:n_flow]
+    a0_f = torch.randn_like(a1_f)
+    tau_f = torch.rand(n_flow, 1, device=device)
+    d_zero = torch.zeros(n_flow, 1, device=device)
+    a_tau_f = (1.0 - tau_f.unsqueeze(-1)) * a0_f + tau_f.unsqueeze(-1) * a1_f
+    v_pred = shortcut_net(a_tau_f, tau_f, d_zero, obs_f)
+    loss_flow = F.mse_loss(v_pred, a1_f - a0_f)
+
+    # --- 分支 2: 倍增步长自一致性自举监督 (两步 d === 一步 2d) ---
+    obs_s, a1_s = obs_cond[n_flow:], a1_clean[n_flow:]
+    a0_s = torch.randn_like(a1_s)
+    # 随机抽取小步长 d in {1/64, 1/32, 1/16, 1/8, 1/4, 1/2}，从而训练 2d 直达 1.0 (一步生成!)
+    exponents = torch.randint(1, 7, (n_sc, 1), device=device).float()  # 1..6
+    d_small = 0.5 ** exponents                                         # 1/2 .. 1/64
+    d_large = 2.0 * d_small                                            # 1.0 .. 1/32
+    # 确保 tau + 2d &lt;= 1.0 不越界
+    tau_s = torch.rand(n_sc, 1, device=device) * (1.0 - d_large)
+    a_tau_s = (1.0 - tau_s.unsqueeze(-1)) * a0_s + tau_s.unsqueeze(-1) * a1_s
+
+    with torch.no_grad():
+        s_step1 = ema_net(a_tau_s, tau_s, d_small, obs_s)
+        a_mid = a_tau_s + d_small.unsqueeze(-1) * s_step1
+        s_step2 = ema_net(a_mid, tau_s + d_small, d_small, obs_s)
+        chord_target = 0.5 * (s_step1 + s_step2)
+
+    s_large_pred = shortcut_net(a_tau_s, tau_s, d_large, obs_s)
+    loss_shortcut = F.mse_loss(s_large_pred, chord_target)
+
+    return loss_flow + loss_shortcut
+</code></pre>
+<hr/>
+<h2 id="15-5-突破模仿天花板-流与扩散策略的强化学习后训练与世界模型-2">15.5 突破模仿天花板：流与扩散策略的强化学习后训练与世界模型</h2>
+<h3 id="15-5-1-为什么纯模仿学习无法让人形机器人达到-99-9-的工业级可靠性">15.5.1 为什么纯模仿学习无法让人形机器人达到 99.9% 的工业级可靠性？</h3>
+<p>无论你的扩散架构或流匹配损失设计得多么精妙，只要它仅仅是在人类遥操作或重定向动捕数据集 <span class="math-inline" data-tex="\mathcal{D}">$\mathcal{D}$</span> 上做最大似然/流匹配<strong>模仿学习（Behavior Cloning）</strong>，它在物理世界中的性能上限就会被两道铁花板死死封住：</p>
+<ol>
+<li><strong>演示者次优与动力学失配</strong>：VR 遥操作人形机器人本身存在百毫秒级视觉延迟，人类操作员自己都很难控制机器人做出极限动态自救；而动捕重定向数据只保证了运动学相似，并未针对机器人的真实电机扭矩-转速外特性包络进行动力学最优适配；</li>
+<li><strong>缺乏失败边缘的自救梯度</strong>：模仿数据集中全都是“正常走稳、顺利抓起”的成功样本，一旦真机踩到油污打滑进入偏离正常流形 <span class="math-inline" data-tex="3\sigma">$3\sigma$</span> 以外的濒临摔倒状态，纯模仿流场没有学过“如何拼命挥臂迈大步把重心抢回来”的恢复向量！</li>
+</ol>
+<p>要突破人类示范天花板，就必须像大语言模型从 SFT 迈向强化学习推理（RLHF/RLVR）一样，对预训练好的具身扩散/流策略实施<strong>强化学习后训练（RL Post-Training for Diffusion & Flow Policies）</strong>！</p>
+<p>然而，直接将传统连续强化学习（如 DDPG/SAC 的确定性策略梯度 <span class="math-inline" data-tex="\nabla_\theta \mathbb{E}[Q_\phi(\mathbf{o}, \pi_\theta(\mathbf{o}))]">$\nabla_\theta \mathbb{E}[Q_\phi(\mathbf{o}, \pi_\theta(\mathbf{o}))]$</span>）套用到 10～20 步迭代的扩散/流模型上，会立即撞上两堵高墙：</p>
+<ul>
+<li><strong>长链 ODE 反向传播梯度爆炸与显存墙</strong>：让 Critic 价值网络 <span class="math-inline" data-tex="Q_\phi(\mathbf{o}, \mathbf{A}^1)">$Q_\phi(\mathbf{o}, \mathbf{A}^1)$</span> 的梯度穿过 20 步神经网络 ODE 步步回传，雅可比连乘极易数值发散；</li>
+<li><strong>奖励黑客引发的流形坍缩（Manifold Collapse）</strong>：Critic 网络在动作分布外区域必然存在盲目高估的伪峰值，直接沿 <span class="math-inline" data-tex="\nabla_{\mathbf{A}} Q_\phi">$\nabla_{\mathbf{A}} Q_\phi$</span> 硬拽流场会在短短几十次更新内把原本自然优美的人形步态扭曲成疯狂抽搐的“帕金森畸形动作”！</li>
+</ul>
+<h3 id="15-5-2-扩散与流策略的三大主流强化学习微调范式">15.5.2 扩散与流策略的三大主流强化学习微调范式</h3>
+<p>围绕如何“既吃透强化学习试错高回报，又死守预训练自然运动流形”，当前具身智能前沿演化出了三条极为精彩的技术路线：</p>
+<h4>范式一：双层去噪马尔可夫决策过程（DPPO — Diffusion Policy Policy Optimization）</h4>
+<p>Ren et al.（ICLR 2025）提出了一个化繁为简的视角：<strong>既然反向去噪链 <span class="math-inline" data-tex="\mathbf{A}^K \to \mathbf{A}^{K-1} \to \dots \to \mathbf{A}^0">$\mathbf{A}^K \to \mathbf{A}^{K-1} \to \dots \to \mathbf{A}^0$</span> 本身就是一个高斯随机转移马尔可夫链</strong>，其中每一步转移概率 <span class="math-inline" data-tex="p_\theta(\mathbf{A}^{k-1} \mid \mathbf{A}^k, \mathbf{o}_t) = \mathcal{N}\big(\boldsymbol{\mu}_\theta(\mathbf{A}^k, k, \mathbf{o}_t), \sigma_k^2 \mathbf{I}\big)">$p_\theta(\mathbf{A}^{k-1} \mid \mathbf{A}^k, \mathbf{o}_t) = \mathcal{N}\big(\boldsymbol{\mu}_\theta(\mathbf{A}^k, k, \mathbf{o}_t), \sigma_k^2 \mathbf{I}\big)$</span> 都具有<strong>精确闭式高斯对数似然 <span class="math-inline" data-tex="\log p_\theta">$\log p_\theta$</span></strong>！ 那么我们根本不需要穿过整个去噪链对 <span class="math-inline" data-tex="Q">$Q$</span> 求动作导数，而是直接把“物理环境时间步 <span class="math-inline" data-tex="t">$t$</span> + 内部去噪步 <span class="math-inline" data-tex="k">$k$</span>”拼成一个<strong>双层增广 MDP</strong>，仅在环境执行完 <span class="math-inline" data-tex="\mathbf{A}^0">$\mathbf{A}^0$</span> 获得真实物理奖励后，利用经典的 <strong>PPO 截断重要性采样目标</strong>更新最后 <span class="math-inline" data-tex="K_{\text{ft}} \approx 5 \sim 10">$K_{\text{ft}} \approx 5 \sim 10$</span> 个精细去噪步：</p>
+<div class="math-display" data-tex="\mathcal{L}_{\text{DPPO}}(\theta) = \hat{\mathbb{E}}_{t,\, k \le K_{\text{ft}}} \left[ \min\Big( r_{t,k}(\theta)\hat{A}_t,\; \text{clip}\big(r_{t,k}(\theta), 1-\epsilon, 1+\epsilon\big)\hat{A}_t \Big) \right], \qquad r_{t,k}(\theta) = \frac{p_\theta(\mathbf{A}_t^{k-1} \mid \mathbf{A}_t^k, \mathbf{o}_t)}{p_{\theta_{\text{old}}}(\mathbf{A}_t^{k-1} \mid \mathbf{A}_t^k, \mathbf{o}_t)}">$$\mathcal{L}_{\text{DPPO}}(\theta) = \hat{\mathbb{E}}_{t,\, k \le K_{\text{ft}}} \left[ \min\Big( r_{t,k}(\theta)\hat{A}_t,\; \text{clip}\big(r_{t,k}(\theta), 1-\epsilon, 1+\epsilon\big)\hat{A}_t \Big) \right], \qquad r_{t,k}(\theta) = \frac{p_\theta(\mathbf{A}_t^{k-1} \mid \mathbf{A}_t^k, \mathbf{o}_t)}{p_{\theta_{\text{old}}}(\mathbf{A}_t^{k-1} \mid \mathbf{A}_t^k, \mathbf{o}_t)}$$</div>
+<p>因为 PPO 的 <code>clip</code> 比率天然限制了每步去噪高斯分布与预训练先验的 KL 偏离，机器人在仿真与真机微调中既保留了多模态平滑特性，又把精密装配与抗扰成功率从 <span class="math-inline" data-tex="60\%">$60\%$</span> 一举推高至 <span class="math-inline" data-tex="95\%+">$95\%+$</span>！</p>
+<h4>范式二：优势加权条件流匹配（Advantage-Weighted Flow Matching, AW-CFM / <span class="math-inline" data-tex="\pi^*">$\pi^*$</span> 风格离线-在线迭代）</h4>
+<p>针对确定性 ODE 的条件流匹配模型（没有内部高斯转移方差 <span class="math-inline" data-tex="\sigma_k">$\sigma_k$</span>，无法直接算 <span class="math-inline" data-tex="\log p_\theta">$\log p_\theta$</span>），最稳健的大规模真机强化学习方案是<strong>优势加权回归与流匹配结合</strong>：</p>
+<ol>
+<li>用在线收集的成功与失败交互轨迹训练一个动作块价值优势估计器 <span class="math-inline" data-tex="\hat{A}^\pi(\mathbf{o}_t, \mathbf{A}_t^1) = Q_\phi(\mathbf{o}_t, \mathbf{A}_t^1) - V_\phi(\mathbf{o}_t)">$\hat{A}^\pi(\mathbf{o}_t, \mathbf{A}_t^1) = Q_\phi(\mathbf{o}_t, \mathbf{A}_t^1) - V_\phi(\mathbf{o}_t)$</span>；</li>
+<li>完全保持标准条件流匹配的监督训练代码不变，仅仅给每条交互样本乘上一个由优势函数决定的指数玻尔兹曼权重 <span class="math-inline" data-tex="w(\mathbf{o}_t, \mathbf{A}_t^1) = \min\big(\exp(\beta \hat{A}^\pi(\mathbf{o}_t, \mathbf{A}_t^1)),\, w_{\max}\big)">$w(\mathbf{o}_t, \mathbf{A}_t^1) = \min\big(\exp(\beta \hat{A}^\pi(\mathbf{o}_t, \mathbf{A}_t^1)),\, w_{\max}\big)$</span>：</li>
+</ol>
+<div class="math-display" data-tex="\mathcal{L}_{\text{AW-CFM}}(\theta) = \mathbb{E}_{(\mathbf{o}_t, \mathbf{A}_t^1) \sim \mathcal{D}_{\text{replay}},\; \tau,\; \mathbf{A}^0} \left[ \exp\left(\frac{\hat{A}^\pi(\mathbf{o}_t, \mathbf{A}_t^1)}{\lambda}\right) \big\| \mathbf{v}_\theta(\mathbf{A}^\tau, \tau, \mathbf{o}_t) - (\mathbf{A}_t^1 - \mathbf{A}^0) \big\|_2^2 \right]">$$\mathcal{L}_{\text{AW-CFM}}(\theta) = \mathbb{E}_{(\mathbf{o}_t, \mathbf{A}_t^1) \sim \mathcal{D}_{\text{replay}},\; \tau,\; \mathbf{A}^0} \left[ \exp\left(\frac{\hat{A}^\pi(\mathbf{o}_t, \mathbf{A}_t^1)}{\lambda}\right) \big\| \mathbf{v}_\theta(\mathbf{A}^\tau, \tau, \mathbf{o}_t) - (\mathbf{A}_t^1 - \mathbf{A}^0) \big\|_2^2 \right]$$</div>
+<p>可以严格证明：上述加权流匹配生成的目标分布恰好收敛于带有 KL 先验正则的最优强化学习策略分布 <span class="math-inline" data-tex="p^*(\mathbf{A} \mid \mathbf{o}) \propto p_{\text{prior}}(\mathbf{A} \mid \mathbf{o}) \exp\big(\hat{A}^\pi(\mathbf{o}, \mathbf{A}) / \lambda\big)">$p^*(\mathbf{A} \mid \mathbf{o}) \propto p_{\text{prior}}(\mathbf{A} \mid \mathbf{o}) \exp\big(\hat{A}^\pi(\mathbf{o}, \mathbf{A}) / \lambda\big)$</span>！<strong>全程零 ODE 反向传播、零数值爆炸，且天然杜绝分布外畸形动作！</strong></p>
+<h4>范式三：源噪声空间转向与残差强化学习（Latent Noise Steering / DSRL）</h4>
+<p>这是针对人形机器人全身动捕流模型极其实用的最新技巧（Wagenmaker et al., 2025）：</p>
+<ul>
+<li><strong>完全冻结</strong>预训练好的流匹配生成器 <span class="math-inline" data-tex="\mathbf{A}^1 = \Phi_\theta(\mathbf{z}, \mathbf{o}_t)">$\mathbf{A}^1 = \Phi_\theta(\mathbf{z}, \mathbf{o}_t)$</span>（它定义了从高斯源空间 <span class="math-inline" data-tex="\mathbf{z} \in \mathbb{R}^{H \times d_a}">$\mathbf{z} \in \mathbb{R}^{H \times d_a}$</span> 到人形自然动作流形的确定性双射映射）；</li>
+<li>训练一个极轻量的 SAC/PPO 强化学习小网络 <span class="math-inline" data-tex="\pi_\varphi(\mathbf{z} \mid \mathbf{o}_t)">$\pi_\varphi(\mathbf{z} \mid \mathbf{o}_t)$</span>，不再在危险的物理关节空间瞎探，而是<strong>在安全平滑的高斯源噪声隐空间中控制采样点 <span class="math-inline" data-tex="\mathbf{z}">$\mathbf{z}$</span> 的均值与方差</strong>（或叠加小幅限幅关节残差 <span class="math-inline" data-tex="\Delta \mathbf{A}_{\text{res}}">$\Delta \mathbf{A}_{\text{res}}$</span>）！</li>
+<li>因为无论 <span class="math-inline" data-tex="\mathbf{z}">$\mathbf{z}$</span>（在球壳高概率区内）怎么选，流映射 <span class="math-inline" data-tex="\Phi_\theta(\mathbf{z}, \mathbf{o}_t)">$\Phi_\theta(\mathbf{z}, \mathbf{o}_t)$</span> 吐出的永远是一条符合人类生物力学的平滑协调轨迹，强化学习探索效率比从零探索关节扭矩高出数个数量级！</li>
+</ul>
+<h3 id="15-5-3-动作条件视频与隐空间世界模型-在-脑海-中推演物理未来">15.5.3 动作条件视频与隐空间世界模型：在“脑海”中推演物理未来</h3>
+<p>不仅控制策略本身是扩散/流模型，我们在<strong>第10章（潜在扩散 LDM）</strong>与<strong>第11章（视频扩散模型）</strong>学到的时空生成架构，在具身智能中正扮演着另一半核心角色——<strong>具身世界模型（Embodied Diffusion World Models，如 UniSim、NVIDIA Cosmos、1X World Model、DreamGen）</strong>！</p>
+<p>传统刚体物理引擎（如 MuJoCo、Isaac Lab）虽然能高速仿真人形机器人双腿踩在硬质地板上的接触力学，却极难真实仿真家庭环境中柔软的床单被褥、晃动的半杯水、易碎的果蔬以及复杂的光影遮挡。具身视频/隐空间世界模型通过在海量机器人交互视频与人类第一视角操作视频上训练<strong>动作条件时空扩散/流模型</strong>：</p>
+<div class="math-display" data-tex="\hat{\mathbf{z}}_{t+1:t+H} \sim p_{\text{world}}\big(\mathbf{z}_{t+1:t+H} \;\big|\; \mathbf{z}_{\le t},\; \mathbf{A}_{t:t+H-1},\; \text{text}\big)">$$\hat{\mathbf{z}}_{t+1:t+H} \sim p_{\text{world}}\big(\mathbf{z}_{t+1:t+H} \;\big|\; \mathbf{z}_{\le t},\; \mathbf{A}_{t:t+H-1},\; \text{text}\big)$$</div>
+<p>为人形机器人解锁了三大前沿能力：</p>
+<ol>
+<li><strong>测试期反事实想象规划（Test-Time Planning with World Models）</strong>：在端起滚烫汤锅或迈过杂乱电线前，System 1 流策略并行采样 <span class="math-inline" data-tex="M = 8">$M = 8$</span> 条不同模态的候选动作块 <span class="math-inline" data-tex="\{\mathbf{A}^{(m)}\}_{m=1}^M">$\{\mathbf{A}^{(m)}\}_{m=1}^M$</span>，送入隐空间世界模型在“脑海”中推演未来 1 秒的演化轨迹，由价值评估器剔除会碰倒水杯或绊住脚踝的危险分支，选出最安全的一条下发真机；</li>
+<li><strong>零硬件磨损的神经策略评测场（Neural Policy Arena）</strong>：新训练的 VLA 或全身操作策略无需每次都冒着摔坏数十万元真机的风险上电测试，可先在动作条件视频世界模型中闭环滚动上千次，精准暴露分布外盲区；</li>
+<li><strong>跨本体合成数据飞轮（Synthetic Data Flywheel，如 DreamGen）</strong>：利用视频世界模型的物理先验想象出人形机器人在上千种全新厨房、超市与户外场景中执行新任务的高保真动作视频，再通过逆动力学模型（Inverse Dynamics Model, IDM）反推出伪动作标签，反哺训练流匹配 VLA 策略！</li>
+</ol>
+<details class="study-details"><summary><strong>练习 15.4：对比“ODE 动作梯度强化学习”与“源噪声空间转向强化学习（DSRL）”</strong></summary><div class="details-body">
+<p>设我们已用条件流匹配训练好一个 8 步欧拉积分的人形双臂接球动作生成器 <span class="math-inline" data-tex="\mathbf{A}^1 = \Phi_\theta(\mathbf{z}, \mathbf{o})">$\mathbf{A}^1 = \Phi_\theta(\mathbf{z}, \mathbf{o})$</span>，其中 <span class="math-inline" data-tex="\mathbf{z} \sim \mathcal{N}(\mathbf{0}, \mathbf{I}_d)">$\mathbf{z} \sim \mathcal{N}(\mathbf{0}, \mathbf{I}_d)$</span>（维度 <span class="math-inline" data-tex="d = 32 \times 14 = 448">$d = 32 \times 14 = 448$</span>），同时有一个从交互数据中学到的动作价值网络 <span class="math-inline" data-tex="Q_\phi(\mathbf{o}, \mathbf{A})">$Q_\phi(\mathbf{o}, \mathbf{A})$</span>。</p>
+<ol>
+  <li>若采用直接梯度上升更新网络参数 <span class="math-inline" data-tex="\theta">$\theta$</span> 以最大化 <span class="math-inline" data-tex="\mathbb{E}_{\mathbf{z}}[Q_\phi(\mathbf{o}, \Phi_\theta(\mathbf{z}, \mathbf{o}))]">$\mathbb{E}_{\mathbf{z}}[Q_\phi(\mathbf{o}, \Phi_\theta(\mathbf{z}, \mathbf{o}))]$</span>，请指出当 <span class="math-inline" data-tex="\Phi_\theta(\mathbf{z}, \mathbf{o})">$\Phi_\theta(\mathbf{z}, \mathbf{o})$</span> 被推向训练数据支撑集 <span class="math-inline" data-tex="\text{supp}(p_{\text{data}})">$\text{supp}(p_{\text{data}})$</span> 之外的微小邻域时，为什么 <span class="math-inline" data-tex="Q_\phi">$Q_\phi$</span> 的梯度会迅速误导策略崩溃？</li>
+  <li>若冻结 <span class="math-inline" data-tex="\theta">$\theta$</span>，改为训练源噪声策略 <span class="math-inline" data-tex="\mathbf{z} \sim \pi_\varphi(\cdot \mid \mathbf{o}) = \mathcal{N}(\boldsymbol{\mu}_\varphi(\mathbf{o}), \boldsymbol{\Sigma}_\varphi(\mathbf{o}))">$\mathbf{z} \sim \pi_\varphi(\cdot \mid \mathbf{o}) = \mathcal{N}(\boldsymbol{\mu}_\varphi(\mathbf{o}), \boldsymbol{\Sigma}_\varphi(\mathbf{o}))$</span> 并施加球壳范数软约束 <span class="math-inline" data-tex="\|\boldsymbol{\mu}_\varphi\|_2 \le \sqrt{d} + c">$\|\boldsymbol{\mu}_\varphi\|_2 \le \sqrt{d} + c$</span>（参考高维高斯测度集中不等式），说明这为何能在保证物理动作始终处于自然流形内的同时安全提升接球成功率。</li>
+</ol>
+<p><strong>参考解析</strong>：</p>
+<ol>
+  <li>人形自然动作仅占 <span class="math-inline" data-tex="\mathbb{R}^{448}">$\mathbb{R}^{448}$</span> 欧氏空间中一个维数极低的薄流形（Low-dimensional Manifold）。价值网络 <span class="math-inline" data-tex="Q_\phi(\mathbf{o}, \mathbf{A})">$Q_\phi(\mathbf{o}, \mathbf{A})$</span> 仅在流形内部及紧邻采集数据上有监督信号，在垂直于流形的法向空间（例如关节高频正负交替抖动的反物理轨迹）上没有任何负样本压制，神经网络外推必然存在大量虚假高分峰值（Adversarial Q-Overestimation）。直接修改 <span class="math-inline" data-tex="\theta">$\theta$</span> 会沿着垂直于流形的伪梯度把轨迹拉出物理可行域。</li>
+  <li>在高维空间 <span class="math-inline" data-tex="d = 448">$d = 448$</span> 中，标准高斯分布 <span class="math-inline" data-tex="\mathcal{N}(\mathbf{0}, \mathbf{I}_d)">$\mathcal{N}(\mathbf{0}, \mathbf{I}_d)$</span> 的概率质量高度集中在半径为 <span class="math-inline" data-tex="\sqrt{d} \approx 21.17">$\sqrt{d} \approx 21.17$</span> 的薄球壳附近（标准差仅约 <span class="math-inline" data-tex="1/\sqrt{2} \approx 0.71">$1/\sqrt{2} \approx 0.71$</span>）。只要冻结 <span class="math-inline" data-tex="\Phi_\theta">$\Phi_\theta$</span> 并约束 <span class="math-inline" data-tex="\pi_\varphi">$\pi_\varphi$</span> 输出的源隐变量 <span class="math-inline" data-tex="\mathbf{z}">$\mathbf{z}$</span> 保持在该典型高斯球壳支撑集内，<span class="math-inline" data-tex="\Phi_\theta(\mathbf{z}, \mathbf{o})">$\Phi_\theta(\mathbf{z}, \mathbf{o})$</span> 的值域就被严格锁死在预训练学到的自然动作流形切空间内部——此时优化 <span class="math-inline" data-tex="\varphi">$\varphi$</span> 只相当于在<strong>所有物理合法的接球姿态模式之间择优挑选成功率最高、时机最准的那一簇轨迹</strong>，从拓扑结构上消除了反物理抖动风险！</li>
+</ol>
+</div></details>
+<hr/>
+<h2 id="15-6-本章小结与开放研究问题-2">15.6 本章小结与开放研究问题</h2>
+<h3 id="15-6-1-前十四章核心数学工具在人形机器人上的全景回响">15.6.1 前十四章核心数学工具在人形机器人上的全景回响</h3>
+<p>走到这里，您会惊喜地发现：前面十四章中看似抽象的随机微分方程、最优传输流与去噪架构，在具身智能与人形机器人身上找到了最鲜活、最震撼的物理落脚点：</p>
+<table>
+  <thead>
+    <tr>
+      <th>本教程前序核心理论</th>
+      <th>具身智能与人形机器人控制中的物理化身</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>第 3–4 章：DDPM 与分数函数 <span class="math-inline" data-tex="\nabla_{\mathbf{x}} \log p_t(\mathbf{x})">$\nabla_{\mathbf{x}} \log p_t(\mathbf{x})$</span></strong></td>
+      <td>多模态动作块空间中的<strong>虚拟弹性恢复力场</strong>，彻底终结确定性 MSE 策略在对称迈步与绕障分岔处的“算术平均摔倒”灾难</td>
+    </tr>
+    <tr>
+      <td><strong>第 5–6 章：概率流 ODE 与条件流匹配 (CFM)</strong></td>
+      <td>连接高斯源噪声与连续关节轨迹的<strong>零曲率直线最优传输通道</strong>（<span class="math-inline" data-tex="\pi_0">$\pi_0$</span> / GR00T / Helix 核心动作引擎），4~8 步欧拉积分即可满足人形毫秒级闭环预算</td>
+    </tr>
+    <tr>
+      <td><strong>第 7 章：扩散 Transformer (DiT &amp; AdaLN-Zero)</strong></td>
+      <td>跨时间步双向建模全身 30+ 自由度协调耦合，并通过双塔分块因果注意力零阻塞读取 VLM 语义 KV-Cache</td>
+    </tr>
+    <tr>
+      <td><strong>第 9 章：分类器引导与后验采样</strong></td>
+      <td><strong>物理引导扩散（Physics-Guided Diffusion）</strong>：借 Tweedie 一步终点投影将足底零滑移、防穿模与 ZMP 欠驱动动量平衡梯度实时注入去噪过程</td>
+    </tr>
+    <tr>
+      <td><strong>第 10–11 章：潜在扩散与视频生成模型</strong></td>
+      <td><strong>动作条件具身世界模型</strong>（Cosmos / UniSim / DreamGen）：在执行高风险全身接触动作前于隐空间反事实推演物理后果并合成跨场景训练飞轮</td>
+    </tr>
+    <tr>
+      <td><strong>第 14 章：一致性模型与一步生成蒸馏</strong></td>
+      <td><strong>Shortcut 自步长捷径流与 Consistency Policy</strong>：在人形机载边缘芯片上将采样压缩至 <span class="math-inline" data-tex="1 \sim 2\text{ NFE}">$1 \sim 2\text{ NFE}$</span>（<span class="math-inline" data-tex="\lt 2\text{ ms}">$\lt 2\text{ ms}$</span>），迈向百赫兹级高动态运动反射</td>
+    </tr>
+  </tbody>
+</table>
+<h3 id="15-6-2-通往通用物理智能的四大开放研究前沿">15.6.2 通往通用物理智能的四大开放研究前沿</h3>
+<p>尽管扩散与流匹配已经彻底重塑了机器人操作与人形控制的技术版图，这片交叉疆域才刚刚拉开序幕，以下四个核心科学难题正等待着新一代研究者去攻克：</p>
+<ol>
+<li><strong>富接触力觉与视触觉联合流生成（Force-Tactile-Motion Joint Flow）</strong>：<br/>当前绝大多数 VLA 流模型仍是“位置运动学主导”的（仅输出目标关节角 <span class="math-inline" data-tex="\mathbf{q}_d">$\mathbf{q}_d$</span>）。但人类拧开生锈瓶盖、扶起摔倒老人或走过松软泥地时，同时在精细调制<strong>位置与接触刚度/力旋量（Impedance & Wrench Profile）</strong>。如何在同一条条件流 ODE 中联合生成满足接触互补几何约束（<span class="math-inline" data-tex="0 \le \phi(\mathbf{q}) \perp \lambda_n \ge 0">$0 \le \phi(\mathbf{q}) \perp \lambda_n \ge 0$</span>）的“位姿-刚度-期望接触力”耦合轨迹，是迈向真机灵巧操作的核心突破口。</li>
+<li><strong>具有严格李雅普诺夫与控制屏障函数（CBF）证书的安全流（Certified Safe Flow Matching）</strong>：<br/>第 15.3.3 节的物理引导梯度属于“软惩罚”，在极端分布外噪声下仍不能从数学上 100% 保证零碰撞与零倾覆。将控制理论中的<strong>控制屏障函数二次规划（CBF-QP）</strong>直接嵌入流匹配 ODE 向量场（构造正向不变安全流形 <span class="math-inline" data-tex="\mathcal{C}_{\text{safe}} = \{\mathbf{A} \mid h(\mathbf{A}) \ge 0\}">$\mathcal{C}_{\text{safe}} = \{\mathbf{A} \mid h(\mathbf{A}) \ge 0\}$</span>，强制向量场在边界满足 <span class="math-inline" data-tex="\nabla h \cdot \mathbf{v}_\theta + \gamma h \ge 0">$\nabla h \cdot \mathbf{v}_\theta + \gamma h \ge 0$</span>），有望为进入家庭与医院的人形机器人提供可严格证明的物理安全护栏。</li>
+<li><strong>跨世界模型与动作流的统一生成架构（Unified Video-Action Co-Flow）</strong>：<br/>人类大脑在伸手接飞盘时，“预测飞盘与手在下一秒的视觉画面”和“发出手臂肌肉收缩指令”是同一个皮层动力学过程的两个投影。用单一混合流匹配 Transformer 同时对“未来视觉潜状态流 <span class="math-inline" data-tex="\mathbf{Z}_{t+1:t+H}">$\mathbf{Z}_{t+1:t+H}$</span>”与“未来全身动作流 <span class="math-inline" data-tex="\mathbf{A}_{t:t+H-1}">$\mathbf{A}_{t:t+H-1}$</span>”进行联合去噪，正在消弭世界模型与控制策略之间的界限。</li>
+<li><strong>具身动作流的缩放定律（Scaling Laws for Embodied Flow Models）</strong>：<br/>在图像与语言中，模型规模、数据量与测试损失遵循平滑的幂律（Scaling Laws）；而在混合了万亿互联网视频、十亿刚体仿真轨迹与百万跨本体真机遥操作数据的人形全身流模型中，异构数据的最优配比定律与零样本物理泛化涌现阈值仍是尚未完全绘就的新大陆。</li>
+</ol>
+<p>🌟 <strong>全书新的起点</strong><br/>
+当扩散与流匹配的向量场不再仅仅推动屏幕上的彩色像素，而是化作三十余颗伺服电机协同流淌的力矩韵律，托起钢铁与碳纤维铸就的双足躯体稳稳迈过崎岖碎石、温柔接过人类递来的水杯时，生成式模型便真正拥有了触碰物理世界的温度与重量。愿本章为您打开从生成建模通往通用具身智能的大门！</p>
+          <nav class="prev-next" aria-label="章节导航">
+            <a class="pn-card pn-prev" href="chapter14.html">
+              <span class="pn-label">← 上一篇</span>
+              <span class="pn-title">14 · 前沿研究与未来方向</span>
+            </a>
+            <a class="pn-card pn-next" href="appendix-a.html">
+              <span class="pn-label">下一篇 →</span>
+              <span class="pn-title">A · 测度论与随机过程速成</span>
+            </a>
+          </nav>
+        </article>
+          <footer class="site-footer">
+            <p>内容整理与扩展自 <a href="https://zsc.github.io/diffusion_tutorial/" target="_blank" rel="noopener">zsc.github.io/diffusion_tutorial</a>，新增第15章具身智能与人形机器人运动控制专题，支持 KaTeX 公式渲染、代码高亮与检索功能。</p>
+          </footer>
+        </main>
+        <aside class="toc" aria-label="本页目录">
+      <div class="toc-inner">
+        <div class="toc-title">本页目录</div>
+        <ul class="toc-list"><li class="toc-l2"><a href="#章节大纲">章节大纲</a></li><li class="toc-l3"><a href="#15-1-从像素生成到躯体控制-为什么人形机器人需要生成式策略">15.1 从像素生成到躯体控制：为什么人形机器人需要生成式策略？</a></li><li class="toc-l3"><a href="#15-2-动作空间上的扩散策略与条件流匹配-flow-matching-policy">15.2 动作空间上的扩散策略与条件流匹配（Flow Matching Policy）</a></li><li class="toc-l3"><a href="#15-3-人形机器人全身运动生成与物理引导扩散-whole-body-motion-diffusion">15.3 人形机器人全身运动生成与物理引导扩散（Whole-Body Motion Diffusion）</a></li><li class="toc-l3"><a href="#15-4-快慢多频分层与-vla-流匹配架构-人形全身移动操作">15.4 快慢多频分层与 VLA 流匹配架构：人形全身移动操作</a></li><li class="toc-l3"><a href="#15-5-突破模仿天花板-流与扩散策略的强化学习后训练与世界模型">15.5 突破模仿天花板：流与扩散策略的强化学习后训练与世界模型</a></li><li class="toc-l3"><a href="#15-6-本章小结与开放研究问题">15.6 本章小结与开放研究问题</a></li><li class="toc-l2"><a href="#15-1-从像素生成到躯体控制-为什么人形机器人需要生成式策略-2">15.1 从像素生成到躯体控制：为什么人形机器人需要生成式策略？</a></li><li class="toc-l3"><a href="#15-1-1-确定性回归的-模式平均灾难-与双足失稳几何学">15.1.1 确定性回归的“模式平均灾难”与双足失稳几何学</a></li><li class="toc-l3"><a href="#15-1-2-人形机器人的高维混合状态-动作流形">15.1.2 人形机器人的高维混合状态-动作流形</a></li><li class="toc-l3"><a href="#15-1-3-动作分块-action-chunking-与闭环复合误差抑制">15.1.3 动作分块（Action Chunking）与闭环复合误差抑制</a></li><li class="toc-l3"><a href="#15-1-4-倒立摆摔倒时间常数与毫秒级实时采样的生死博弈">15.1.4 倒立摆摔倒时间常数与毫秒级实时采样的生死博弈</a></li><li class="toc-l2"><a href="#15-2-动作空间上的扩散策略与条件流匹配-flow-matching-policy-2">15.2 动作空间上的扩散策略与条件流匹配（Flow Matching Policy）</a></li><li class="toc-l3"><a href="#15-2-1-视觉-本体条件扩散策略-把分数函数看作虚拟弹性力场">15.2.1 视觉/本体条件扩散策略：把分数函数看作虚拟弹性力场</a></li><li class="toc-l3"><a href="#15-2-2-为什么具身控制全面转向条件流匹配-cfm">15.2.2 为什么具身控制全面转向条件流匹配（CFM）？</a></li><li class="toc-l3"><a href="#15-2-3-math_167-黎曼流形流匹配-告别骨盆与手腕姿态奇异性">15.2.3 SO(3) × ℝⁿ 黎曼流形流匹配：告别骨盆与手腕姿态奇异性</a></li><li class="toc-l3"><a href="#15-2-4-滚动视界执行与异步块间平滑衔接">15.2.4 滚动视界执行与异步块间平滑衔接</a></li><li class="toc-l2"><a href="#15-3-人形机器人全身运动生成与物理引导扩散-whole-body-motion-diffusion-2">15.3 人形机器人全身运动生成与物理引导扩散（Whole-Body Motion Diffusion）</a></li><li class="toc-l3"><a href="#15-3-1-从人类动捕-amass-到人形骨骼重定向的运动先验建模">15.3.1 从人类动捕（AMASS）到人形骨骼重定向的运动先验建模</a></li><li class="toc-l3"><a href="#15-3-2-纯运动学生成的致命伤-浮空-滑步与欠驱动动力学违背">15.3.2 纯运动学生成的致命伤：浮空、滑步与欠驱动动力学违背</a></li><li class="toc-l3"><a href="#15-3-3-物理引导扩散-physics-guided-diffusion-让牛顿力学导航反向去噪">15.3.3 物理引导扩散（Physics-Guided Diffusion）：让牛顿力学导航反向去噪</a></li><li class="toc-l3"><a href="#15-3-4-直接生成低层多步态控制律-diffuseloco-范式">15.3.4 直接生成低层多步态控制律：DiffuseLoco 范式</a></li><li class="toc-l2"><a href="#15-4-快慢多频分层与-vla-流匹配架构-人形全身移动操作-2">15.4 快慢多频分层与 VLA 流匹配架构：人形全身移动操作</a></li><li class="toc-l3"><a href="#15-4-1-三级频率金字塔-让人形机器人-既听懂人话-又站稳脚跟">15.4.1 三级频率金字塔：让人形机器人“既听懂人话，又站稳脚跟”</a></li><li class="toc-l3"><a href="#15-4-2-双塔-kv-cache-共享机制-math_315-与-helix-的高速连续控制秘诀">15.4.2 双塔 KV-Cache 共享机制：π₀ 与 Helix 的高速连续控制秘诀</a></li><li class="toc-l3"><a href="#15-4-3-从-10-步到-1-步-自步长捷径流模型-shortcut-models-机载加速">15.4.3 从 10 步到 1 步：自步长捷径流模型（Shortcut Models）机载加速</a></li><li class="toc-l2"><a href="#15-5-突破模仿天花板-流与扩散策略的强化学习后训练与世界模型-2">15.5 突破模仿天花板：流与扩散策略的强化学习后训练与世界模型</a></li><li class="toc-l3"><a href="#15-5-1-为什么纯模仿学习无法让人形机器人达到-99-9-的工业级可靠性">15.5.1 为什么纯模仿学习无法让人形机器人达到 99.9% 的工业级可靠性？</a></li><li class="toc-l3"><a href="#15-5-2-扩散与流策略的三大主流强化学习微调范式">15.5.2 扩散与流策略的三大主流强化学习微调范式</a></li><li class="toc-l3"><a href="#15-5-3-动作条件视频与隐空间世界模型-在-脑海-中推演物理未来">15.5.3 动作条件视频与隐空间世界模型：在“脑海”中推演物理未来</a></li><li class="toc-l2"><a href="#15-6-本章小结与开放研究问题-2">15.6 本章小结与开放研究问题</a></li><li class="toc-l3"><a href="#15-6-1-前十四章核心数学工具在人形机器人上的全景回响">15.6.1 前十四章核心数学工具在人形机器人上的全景回响</a></li><li class="toc-l3"><a href="#15-6-2-通往通用物理智能的四大开放研究前沿">15.6.2 通往通用物理智能的四大开放研究前沿</a></li></ul>
+      </div>
+    </aside>
+      </div>
+    </div>
+  </div>
+
+  <div class="search-modal" id="searchModal" role="dialog" aria-modal="true" aria-label="站内搜索" hidden>
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" id="searchInput" placeholder="搜索章节、小节标题或关键词..." autocomplete="off">
+        <button type="button" class="search-close" id="searchClose">ESC</button>
+      </div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+  </div>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/languages/python.min.js" crossorigin="anonymous"></script>
+  <script defer src="assets/search-index.js"></script>
+  <script defer src="assets/app.js"></script>
+</body>
+</html>
